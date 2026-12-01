@@ -1,0 +1,19 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.vendor.json" },
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" }
+  ],
+  // Solution-style configs carry no sources, so `tsc -b` ignores these and keeps
+  // building from tsconfig.app.json. `bun test` does not follow project
+  // references, so without them every `@/…` import resolved by the Vite alias is
+  // unresolvable under bun — which bun reports as an unhandled error that does
+  // not fail the run, silently skipping the test's subject.
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  }
+}

@@ -1,0 +1,2 @@
+DROP INDEX IF EXISTS agent_messages_project_chat_pending_idx;
+DROP INDEX IF EXISTS agent_messages_project_chat_delivery_lookup_idx;

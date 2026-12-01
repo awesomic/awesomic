@@ -1,0 +1,6 @@
+{
+  "kind": "presentation_deck",
+  "expected_slide_count": 1,
+  "image_budgets": { "1": 1 },
+  "required_image_refs": { "1": 1 }
+}

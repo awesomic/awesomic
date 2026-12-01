@@ -1,0 +1,35 @@
+
+ALTER TABLE runs
+  ADD COLUMN IF NOT EXISTS chat_session_id      UUID,
+  ADD COLUMN IF NOT EXISTS parent_checkpoint_id UUID,
+  ADD COLUMN IF NOT EXISTS cwd_snapshot_path    TEXT NOT NULL DEFAULT '',
+  ADD COLUMN IF NOT EXISTS triggered_by         TEXT NOT NULL DEFAULT 'user'
+    CHECK (triggered_by IN ('user', 'auto', 'imported')),
+  ADD COLUMN IF NOT EXISTS note                 TEXT;
+
+ALTER TABLE runs
+  DROP COLUMN IF EXISTS status,
+  DROP COLUMN IF EXISTS phase,
+  DROP COLUMN IF EXISTS error,
+  DROP COLUMN IF EXISTS current_step_id,
+  DROP COLUMN IF EXISTS revision_feedback,
+  DROP COLUMN IF EXISTS payload,
+  DROP COLUMN IF EXISTS parent_run_id,
+  DROP COLUMN IF EXISTS idempotency_key,
+  DROP COLUMN IF EXISTS session_id,
+  DROP COLUMN IF EXISTS role,
+  DROP COLUMN IF EXISTS started_at,
+  DROP COLUMN IF EXISTS ended_at;
+
+ALTER TABLE runs
+  ADD CONSTRAINT runs_chat_session_fkey
+    FOREIGN KEY (chat_session_id) REFERENCES agent_sessions(id) ON DELETE CASCADE
+  NOT VALID;
+
+ALTER TABLE runs
+  ADD CONSTRAINT runs_parent_checkpoint_fkey
+    FOREIGN KEY (parent_checkpoint_id) REFERENCES runs(id) ON DELETE SET NULL
+  NOT VALID;
+
+ALTER TABLE runs RENAME TO checkpoints;
+ALTER CONSTRAINT runs_pkey ON checkpoints RENAME TO checkpoints_pkey;

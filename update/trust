@@ -1,0 +1,12 @@
+# Where this Studio's updates come from and who must have signed them (docs/self-hosting.md
+# § Updates). `./awesomic update` reads it; no release ever replaces this file. A fork points all
+# four lines at its own public repository and its own release.yml.
+#
+# feed      GitHub Releases of the public repository (release.json + its cosign bundle + files)
+# registry  every image in release.json must be <registry>/<name>
+# identity  the keyless cosign identity of the public release.yml (tag runs only)
+# issuer    GitHub Actions' OIDC issuer
+feed https://github.com/awesomic/awesomic/releases
+registry ghcr.io/awesomic/awesomic
+identity ^https://github\.com/awesomic/awesomic/\.github/workflows/release\.yml@refs/tags/(revoke/)?v[0-9]
+issuer https://token.actions.githubusercontent.com

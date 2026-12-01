@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS one_time_jobs (
+  name TEXT PRIMARY KEY,
+  done_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

@@ -1,0 +1,29 @@
+# Build Awesomic from this checkout instead of running the signed release images.
+# `./awesomic setup` builds with this file when no signed release can be installed (or with
+# --build), then pins these tags in the project .env and leaves automatic updates off.
+#
+#   docker compose -f docker-compose.selfhost.yml -f docker-compose.build.yml build
+#
+# The local images are never pulled from a registry, and `./awesomic update` never replaces them
+# by itself (docs/self-hosting.md § Updates, "From a source build to signed releases").
+services:
+  ui:
+    image: awesomic-source/ui:local
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: ui/Dockerfile
+
+  worker:
+    image: awesomic-source/worker:local
+    pull_policy: build
+    build:
+      context: .
+      dockerfile: worker-engine/Dockerfile
+      target: runtime
+
+  pptx-sidecar:
+    image: awesomic-source/pptx-sidecar:local
+    pull_policy: build
+    build:
+      context: ./sidecars/pptx

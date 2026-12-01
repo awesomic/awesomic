@@ -1,0 +1,109 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "workspaces": {
+    ".": {
+      "entry": [],
+      "ignore": [
+        "artifacts/**",
+        "worker-engine/artifacts/**",
+        "refs/**",
+        ".research/**",
+        "research/**",
+        "reference/**",
+        "ui/test-results/**",
+        "ui/playwright-report/**"
+      ],
+      "ignoreDependencies": [
+        "lefthook",
+        "@anthropic-ai/claude-agent-sdk",
+        "@modelcontextprotocol/sdk",
+        "hono",
+        "dompurify"
+      ]
+    },
+    "worker-engine": {
+      "entry": [
+        "src/main.ts",
+        "src/**/*.test.ts",
+        "src/agent/provider-auth/cursor-fake-broker-cli.ts",
+        "src/agent/provider-auth/staging-fake-provider-cli.ts",
+        "src/tools/mcp-browser.ts",
+        "src/tools/mcp-deploy.ts",
+        "src/tools/mcp-figma.ts",
+        "src/tools/mcp-imagegen.ts",
+        "src/tools/mcp-app-runtime.ts",
+        "src/tools/mcp-project-files.ts",
+        "src/tools/mcp-project-files-client.ts",
+        "src/tools/mcp-project-chats.ts",
+        "src/tools/mcp-quality.ts",
+        "src/tools/mcp-schedule.ts",
+        "src/tools/mcp-site-management.ts",
+        "src/tools/mcp-site-management-client.ts",
+        "src/tools/mcp-skills.ts",
+        "src/tools/mcp-studio-plan.ts",
+        "src/tools/mcp-templates.ts",
+        "src/tools/mcp-templates-rag-client.ts",
+        "src/tools/mcp-video-studio-client.ts",
+        "src/tools/__tests__/fixtures/mcp-site-management-host-fixture.ts"
+      ],
+      "project": ["src/**/*.ts"],
+      "ignore": ["src/**/*.d.ts", "src/imports/__fixtures__/**"],
+      "ignoreDependencies": ["@modelcontextprotocol/sdk", "html-validate"]
+    },
+    "ui": {
+      "entry": [
+        "src/main.tsx",
+        "index.html",
+        "vite.config.ts",
+        "playwright.config.ts",
+        "src/lib/feature-compat-registry.ts",
+        "tests/**/*.spec.ts",
+        "e2e/**/*.spec.ts",
+        "src/**/*.test.ts",
+        "src/**/*.test.tsx"
+      ],
+      "project": ["src/**/*.{ts,tsx}"],
+      "ignore": [
+        "src/**/*.d.ts",
+        "src/vite-env.d.ts",
+        "src/vendor/**",
+        "src/components/agent-tools/InstallAgentToolSheet.tsx",
+        "src/components/agent-tools/ProjectToolsSheet.tsx",
+        "src/components/canvas/PreviewFullscreenOverlay.tsx",
+        "src/components/canvas/PreviewHeader.tsx",
+        "src/components/canvas/preview-renderers/LegacyArtifactPreview.tsx",
+        "src/components/chat/AgentRunStatsButton.tsx",
+        "src/components/doodles/**",
+        "src/components/chat/ImageAnnotationDialog.tsx",
+        "src/components/chat/UserMessageContent.tsx",
+        "src/components/doodles/doodle-scene.tsx",
+        "src/components/doodles/index.ts",
+        "src/components/doodles/peaceful-hills-doodle.tsx",
+        "src/components/doodles/types.ts",
+        "src/components/project/ProjectSettingsPanel.tsx",
+        "src/components/prompt/ImageAttachmentControl.tsx",
+        "src/components/settings/ImageModelLogo.tsx",
+        "src/components/shell/UserMenu.tsx",
+        "src/components/task-settings/AgentModelSelector.tsx",
+        "src/pages/AgentToolDetailPage.tsx",
+        "src/pages/AgentToolsPage.tsx",
+        "src/pages/ProjectSitesPage.tsx",
+        "src/pages/TrendsIframePage.tsx",
+        "src/pages/UserSettingsPage.tsx"
+      ],
+      "ignoreDependencies": ["dompurify", "tailwindcss", "pg", "linkedom"]
+    }
+  },
+  "ignoreBinaries": ["docker", "ssh", "ssh-keyscan", "knip", "scripts/test-parallel.sh"],
+  "rules": {
+    "files": "error",
+    "dependencies": "error",
+    "devDependencies": "warn",
+    "unlisted": "warn",
+    "unresolved": "warn",
+    "binaries": "warn",
+    "exports": "warn",
+    "types": "warn",
+    "duplicates": "warn"
+  }
+}

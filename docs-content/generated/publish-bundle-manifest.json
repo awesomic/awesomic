@@ -1,0 +1,257 @@
+{
+  "schema_version": 1,
+  "files": [
+    {
+      "path": "docs/capabilities.json",
+      "content_type": "application/json",
+      "size_bytes": 30386,
+      "sha256": "64131f772eee32118d3c3911d8ef53850876d449a293c25d18cf9060ba92ccec"
+    },
+    {
+      "path": "docs/capabilities/apps-and-tools.html",
+      "content_type": "text/html",
+      "size_bytes": 49724,
+      "sha256": "7d606ed9ce75f258e1cdfdbe33d9e7a1827caeb8033369b8961a910ad50d17b8"
+    },
+    {
+      "path": "docs/capabilities/brand-context.html",
+      "content_type": "text/html",
+      "size_bytes": 47534,
+      "sha256": "19a3f2ac99ca479488fe5e508fe2aab66ece3d4248d17402ac1dc45f96448134"
+    },
+    {
+      "path": "docs/capabilities/capabilities-models-and-limits.html",
+      "content_type": "text/html",
+      "size_bytes": 47782,
+      "sha256": "dce38b1e2580937541288db3641e54de0c1e798602e74a4c09c4d7b1b99ea98e"
+    },
+    {
+      "path": "docs/capabilities/create-landing-page.html",
+      "content_type": "text/html",
+      "size_bytes": 48629,
+      "sha256": "6c872c8751ee93fd020da8d100aec4c9dc3d57ebc5ec414adab13e12c6b2df90"
+    },
+    {
+      "path": "docs/capabilities/create-presentation-deck.html",
+      "content_type": "text/html",
+      "size_bytes": 47695,
+      "sha256": "a68ee6400e45378913e8af70ed658835fc2b2c0f08386127d3d103415057dceb"
+    },
+    {
+      "path": "docs/capabilities/create-video.html",
+      "content_type": "text/html",
+      "size_bytes": 47594,
+      "sha256": "d56e1ac9e24b6f3054f883b846c1105145956f9c45a0015f22f5509110ec283b"
+    },
+    {
+      "path": "docs/capabilities/create-web-app.html",
+      "content_type": "text/html",
+      "size_bytes": 47679,
+      "sha256": "3b203647c640ba7f21e9164844978089f9d6197b713b54b83dd2f5529475c74f"
+    },
+    {
+      "path": "docs/capabilities/first-generation.html",
+      "content_type": "text/html",
+      "size_bytes": 48934,
+      "sha256": "18eed50ce16965cc16429cbd2324a985af57b1e03503fde052f5255574294ceb"
+    },
+    {
+      "path": "docs/capabilities/generation-failed-or-stuck.html",
+      "content_type": "text/html",
+      "size_bytes": 47750,
+      "sha256": "68afc71c07c02d7789f40b840f09ef31e3a4c99fba8cdb657e157d09b2d98f38"
+    },
+    {
+      "path": "docs/capabilities/how-the-agent-works.html",
+      "content_type": "text/html",
+      "size_bytes": 47811,
+      "sha256": "291ee71bc6ea4dfaea30daa5ced06f68fd3377ea787e1d989f1185336839b549"
+    },
+    {
+      "path": "docs/capabilities/landing-page-prompt-patterns.html",
+      "content_type": "text/html",
+      "size_bytes": 47835,
+      "sha256": "ea286c1b27935759f6fad77477ef5bca997a61a52322817d5c91976acf172524"
+    },
+    {
+      "path": "docs/capabilities/publish-sites.html",
+      "content_type": "text/html",
+      "size_bytes": 50037,
+      "sha256": "034c86fd27a15efa9f9c419051f413412a6732f9173ea831897b3c29378702b7"
+    },
+    {
+      "path": "docs/capabilities/scheduled-runs.html",
+      "content_type": "text/html",
+      "size_bytes": 47962,
+      "sha256": "53e155b00cf4e607d5c2c97d5f1ba009f307a81f7ca377892c25579ac309cbc9"
+    },
+    {
+      "path": "docs/capabilities/sharing-and-guest-access.html",
+      "content_type": "text/html",
+      "size_bytes": 47779,
+      "sha256": "2bd055be744e6fe2d7bc8e428117d7fbf306b57a23ca4a974248acd3ccf6041b"
+    },
+    {
+      "path": "docs/capabilities/skills.html",
+      "content_type": "text/html",
+      "size_bytes": 47790,
+      "sha256": "e4ee624f0c8740dc7ee05ece0fe2217465e5a571cbb7a7ce7864b92d7f9d0710"
+    },
+    {
+      "path": "docs/capabilities/what-is-studio.html",
+      "content_type": "text/html",
+      "size_bytes": 48364,
+      "sha256": "94a72dc74df75e17a3fe40de903864749b0b8a6fb88d90bbd2b4f73ec36c391b"
+    },
+    {
+      "path": "docs/capabilities/writing-effective-briefs.html",
+      "content_type": "text/html",
+      "size_bytes": 47728,
+      "sha256": "2e5e44326ddbf22d2461e46a56823b0e702f8ba0e0fadeb7ef26d856a1ebc2a9"
+    },
+    {
+      "path": "docs/changelog.html",
+      "content_type": "text/html",
+      "size_bytes": 46957,
+      "sha256": "c9fc3f8c87b416f18c6432f4d0682ebc116f777ad1cbf45eb80c9dc12f80041d"
+    },
+    {
+      "path": "docs/index.html",
+      "content_type": "text/html",
+      "size_bytes": 52412,
+      "sha256": "948179fa613cb3322e5209e26820ce0a64e55d65ee5c3342892502a52af7b645"
+    },
+    {
+      "path": "docs/raw/capabilities/apps-and-tools.md",
+      "content_type": "text/markdown",
+      "size_bytes": 3464,
+      "sha256": "824db4d8a47e753d4b8c70651dc08773730862ebaffe067c3184248cecdd6985"
+    },
+    {
+      "path": "docs/raw/capabilities/brand-context.md",
+      "content_type": "text/markdown",
+      "size_bytes": 1500,
+      "sha256": "d584c8ce518b625b94d71a1e2b5a921a516e982bc29261498fc1bc7bc203c4a4"
+    },
+    {
+      "path": "docs/raw/capabilities/capabilities-models-and-limits.md",
+      "content_type": "text/markdown",
+      "size_bytes": 1734,
+      "sha256": "1c6bd81e2f12e3aeb8eb7eaae0ebe3f9e92627114e7ed6b2cc52c16b11a9f761"
+    },
+    {
+      "path": "docs/raw/capabilities/create-landing-page.md",
+      "content_type": "text/markdown",
+      "size_bytes": 2551,
+      "sha256": "0c1f484a4b14ae9525dc6751a8d355e65ef53b27cf9ddbc366cd09d868faeeb9"
+    },
+    {
+      "path": "docs/raw/capabilities/create-presentation-deck.md",
+      "content_type": "text/markdown",
+      "size_bytes": 1637,
+      "sha256": "ad24032890036120606aad805fbbe4e30b3db24f6f2794dc67cca9779df79c72"
+    },
+    {
+      "path": "docs/raw/capabilities/create-video.md",
+      "content_type": "text/markdown",
+      "size_bytes": 1567,
+      "sha256": "2a45cb1e5d0e487aac2dd97bcfe8254ae817ea41efdf1e25f3721b2a1cfba98b"
+    },
+    {
+      "path": "docs/raw/capabilities/create-web-app.md",
+      "content_type": "text/markdown",
+      "size_bytes": 1676,
+      "sha256": "edd2c0cfb9dfa178d3961d58d568a2605a5b72e6170a385cc4e2efd8370f3748"
+    },
+    {
+      "path": "docs/raw/capabilities/first-generation.md",
+      "content_type": "text/markdown",
+      "size_bytes": 2924,
+      "sha256": "044b6a34e9c0669b8251208e50ae108770697813f8aa39275de2d408c0102e52"
+    },
+    {
+      "path": "docs/raw/capabilities/generation-failed-or-stuck.md",
+      "content_type": "text/markdown",
+      "size_bytes": 1761,
+      "sha256": "2d5992a8b5bda4fa4567db5c8637d1412a7caf28f35506b4cad459f0d81ec61e"
+    },
+    {
+      "path": "docs/raw/capabilities/how-the-agent-works.md",
+      "content_type": "text/markdown",
+      "size_bytes": 1667,
+      "sha256": "fad96527d0f9d94381335f30be054c9e91d9e44b198b4d10363df3ec8c78d74a"
+    },
+    {
+      "path": "docs/raw/capabilities/landing-page-prompt-patterns.md",
+      "content_type": "text/markdown",
+      "size_bytes": 1787,
+      "sha256": "e03d9bfb1436fda90bf36a02fe021d7f5bc916ec61756ff3afbab18117151f41"
+    },
+    {
+      "path": "docs/raw/capabilities/publish-sites.md",
+      "content_type": "text/markdown",
+      "size_bytes": 4049,
+      "sha256": "e054ccb5123a9399b982deeed4a6a0a40dfac018ce5b60510d09c73051fa143f"
+    },
+    {
+      "path": "docs/raw/capabilities/scheduled-runs.md",
+      "content_type": "text/markdown",
+      "size_bytes": 1910,
+      "sha256": "681c2c90fb2ef9b88f133eac89b104f711d6d066f591ebb2a532a483ceee5174"
+    },
+    {
+      "path": "docs/raw/capabilities/sharing-and-guest-access.md",
+      "content_type": "text/markdown",
+      "size_bytes": 1929,
+      "sha256": "705e4ea5100468921d0a9c84dca4ff08eda264316f0d0541c57c9e8498463ab8"
+    },
+    {
+      "path": "docs/raw/capabilities/skills.md",
+      "content_type": "text/markdown",
+      "size_bytes": 1770,
+      "sha256": "882e4193581ea56d0e94ec9684c95d4f9d3ca8ee71bd05720352f2a54a11c6e1"
+    },
+    {
+      "path": "docs/raw/capabilities/what-is-studio.md",
+      "content_type": "text/markdown",
+      "size_bytes": 2140,
+      "sha256": "8299097cd01531f3ce6c59a93fac7e11593ff0ae4e30b2f2566482758ab40688"
+    },
+    {
+      "path": "docs/raw/capabilities/writing-effective-briefs.md",
+      "content_type": "text/markdown",
+      "size_bytes": 1712,
+      "sha256": "6703db326821fb1e4274052c512ad19822aab53fd5f41b8671b63301ab9516c1"
+    },
+    {
+      "path": "docs/raw/changelog.md",
+      "content_type": "text/markdown",
+      "size_bytes": 858,
+      "sha256": "63244561fcd073a743a366aca5081e4a5014a2a7ea21831c5eb23e4fd05b1f66"
+    },
+    {
+      "path": "docs/search-index.json",
+      "content_type": "application/json",
+      "size_bytes": 38083,
+      "sha256": "925b9abcaec7f3f8a109ffacd8fc3de3281352d363de9c3ad876969f331cb963"
+    },
+    {
+      "path": "docs/site.css",
+      "content_type": "text/css",
+      "size_bytes": 9289,
+      "sha256": "72e7ce5911c1ab1aa8a6ad6a93537bfa828025b3ebdd31fae8cd79128486ef09"
+    },
+    {
+      "path": "llms.txt",
+      "content_type": "text/plain",
+      "size_bytes": 4641,
+      "sha256": "a49ea4b4ef47d6ee6ece5f71de338f94a764a44fef0bbb954100bc3555710081"
+    },
+    {
+      "path": "studio/docs/llms.txt",
+      "content_type": "text/plain",
+      "size_bytes": 4641,
+      "sha256": "a49ea4b4ef47d6ee6ece5f71de338f94a764a44fef0bbb954100bc3555710081"
+    }
+  ]
+}

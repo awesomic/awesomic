@@ -1,0 +1,205 @@
+# Public release pipeline. It exists only in the open-source repo: the export places this file at
+# .github/workflows/release.yml; the private repo never runs it.
+#
+#   tag v<VERSION>         multi-arch images on GHCR, each signed keylessly by digest, and a GitHub
+#                          Release "Release <VERSION>" carrying release.json, its cosign bundle and
+#                          the host files release.json lists.
+#   tag revoke/v<VERSION>  the latest release's release.json re-signed with <VERSION> added to revoked[]
+#                          (the kill switch: instances refuse a revoked version and roll back from it).
+#
+# release.json is built and checked by worker-engine/src/shared/release-feed.ts (one schema).
+# Verifiers trust this file's keyless identity:
+#   issuer   https://token.actions.githubusercontent.com
+#   identity ^https://github\.com/<owner>/<repo>/\.github/workflows/release\.yml@refs/tags/(revoke/)?v[0-9]
+# Rules (tested by release-workflow.test.ts): GitHub-hosted runners only, every action pinned by
+# commit SHA, permissions per job and minimal, no ${{ }} expression inside a run script.
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+      - "revoke/v*"
+
+permissions: {}
+
+# One feed writer at a time: a release and a revoke never race on the latest release.json.
+concurrency:
+  group: release-feed
+  cancel-in-progress: false
+
+env:
+  OIDC_ISSUER: https://token.actions.githubusercontent.com
+
+jobs:
+  version:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - name: VERSION must equal the tag
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: echo "version=$(bun worker-engine/src/shared/release-feed.ts version --tag "$TAG")" >> "$GITHUB_OUTPUT"
+
+  images:
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - name: worker
+            context: .
+            file: worker-engine/Dockerfile
+            target: runtime
+          - name: ui
+            context: .
+            file: ui/Dockerfile
+            target: ""
+          - name: pptx-sidecar
+            context: sidecars/pptx
+            file: sidecars/pptx/Dockerfile
+            target: ""
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      IMAGE_NAME: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Image repository
+        id: repo
+        run: echo "repository=ghcr.io/${GITHUB_REPOSITORY,,}/${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push linux/amd64 + linux/arm64
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          target: ${{ matrix.target }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.repo.outputs.repository }}:${{ needs.version.outputs.version }}
+          labels: |
+            org.opencontainers.image.version=${{ needs.version.outputs.version }}
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Sign the image by digest
+        env:
+          REPOSITORY: ${{ steps.repo.outputs.repository }}
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          cosign sign --yes "${REPOSITORY}@${DIGEST}"
+          mkdir -p digest
+          printf '{"name":"%s","repository":"%s","digest":"%s"}\n' "$IMAGE_NAME" "$REPOSITORY" "$DIGEST" > "digest/${IMAGE_NAME}.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: digest-${{ matrix.name }}
+          path: digest/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: [version, images]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: digest-*
+          path: digests
+          merge-multiple: true
+      - name: Build release.json (revoked[] carries over from the verified latest feed)
+        run: |
+          identity="^$(printf '%s' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" | sed 's/[.]/\\./g')/\.github/workflows/release\.yml@refs/tags/(revoke/)?v[0-9]"
+          previous=()
+          if latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2> latest.err)"; then
+            gh release download "$latest" --repo "$GITHUB_REPOSITORY" --dir previous \
+              --pattern release.json --pattern release.json.bundle
+            cosign verify-blob --bundle previous/release.json.bundle \
+              --certificate-identity-regexp "$identity" --certificate-oidc-issuer "$OIDC_ISSUER" previous/release.json
+            previous=(--previous previous/release.json)
+          elif ! grep -q 'HTTP 404' latest.err; then
+            cat latest.err >&2
+            exit 1
+          fi
+          bun worker-engine/src/shared/release-feed.ts build --version "$VERSION" \
+            --digests digests --files-dir . "${previous[@]}" > release.json
+      - name: Sign release.json
+        run: cosign sign-blob --yes --bundle release.json.bundle release.json
+      - name: Publish the GitHub Release
+        run: |
+          # The title is "Release <version>" unless the tag message carries a `Release-Title:` line.
+          title="Release $VERSION"
+          tag_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VERSION" --jq 'select(.object.type == "tag") | .object.sha')"
+          if [ -n "$tag_sha" ]; then
+            custom="$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$tag_sha" --jq .message | sed -n 's/^Release-Title: //p' | head -n 1)"
+            [ -z "$custom" ] || title="$custom"
+          fi
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --verify-tag --latest \
+            --title "$title" \
+            --notes "Signed images and release.json for Awesomic $VERSION. Installed Studios update to it automatically." \
+            release.json release.json.bundle docker-compose.selfhost.yml Caddyfile.selfhost awesomic
+
+  revoke:
+    if: startsWith(github.ref, 'refs/tags/revoke/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Re-sign the latest release.json with the version revoked
+        run: |
+          version="${TAG#revoke/v}"
+          identity="^$(printf '%s' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" | sed 's/[.]/\\./g')/\.github/workflows/release\.yml@refs/tags/(revoke/)?v[0-9]"
+          gh release view "v$version" --repo "$GITHUB_REPOSITORY" --json tagName > /dev/null
+          latest="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          gh release download "$latest" --repo "$GITHUB_REPOSITORY" --dir previous \
+            --pattern release.json --pattern release.json.bundle
+          cosign verify-blob --bundle previous/release.json.bundle \
+            --certificate-identity-regexp "$identity" --certificate-oidc-issuer "$OIDC_ISSUER" previous/release.json
+          bun worker-engine/src/shared/release-feed.ts revoke --feed previous/release.json --version "$version" > release.json
+          cosign sign-blob --yes --bundle release.json.bundle release.json
+          gh release upload "$latest" --repo "$GITHUB_REPOSITORY" --clobber release.json release.json.bundle

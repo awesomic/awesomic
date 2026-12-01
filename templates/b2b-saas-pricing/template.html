@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pricing — {{brand_name}}</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+  </head>
+  <body class="bg-white text-slate-900">
+    <header class="sticky top-0 z-10 bg-white/80 backdrop-blur border-b border-slate-200">
+      <div class="mx-auto max-w-6xl px-6 h-14 flex items-center justify-between">
+        <span class="font-semibold tracking-tight">{{brand_name}}</span>
+        <nav class="hidden md:flex gap-6 text-sm text-slate-600">
+          <a href="#" class="hover:text-slate-900">Product</a>
+          <a href="#" class="hover:text-slate-900">Customers</a>
+          <a href="#" class="text-slate-900 font-medium">Pricing</a>
+          <a href="#" class="hover:text-slate-900">Docs</a>
+        </nav>
+        <a href="#" class="text-sm px-3 py-1.5 rounded-md bg-slate-900 text-white hover:bg-slate-800">Sign in</a>
+      </div>
+    </header>
+
+    <section class="mx-auto max-w-4xl px-6 pt-20 pb-12 text-center">
+      <h1 class="text-4xl md:text-5xl font-semibold tracking-tight">{{headline}}</h1>
+      <p class="mt-4 text-lg text-slate-600">{{subheadline}}</p>
+      <div class="mt-8 inline-flex rounded-full bg-slate-100 p-1 text-sm">
+        <button class="px-4 py-1.5 rounded-full bg-white shadow text-slate-900">Monthly</button>
+        <button class="px-4 py-1.5 rounded-full text-slate-600">Yearly · save 20%</button>
+      </div>
+    </section>
+
+    <section class="mx-auto max-w-6xl px-6 pb-16 grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div class="rounded-2xl border border-slate-200 p-8">
+        <div class="text-sm font-medium text-slate-600">Starter</div>
+        <div class="mt-4"><span class="text-4xl font-semibold">$19</span><span class="text-slate-500">/mo</span></div>
+        <p class="mt-2 text-sm text-slate-500">For individuals and side projects.</p>
+        <a href="#" class="mt-6 block text-center text-sm py-2.5 rounded-md border border-slate-300 hover:bg-slate-50">Get started</a>
+        <ul class="mt-8 space-y-3 text-sm">
+          <li>✓ Up to 3 projects</li>
+          <li>✓ 10k events / month</li>
+          <li>✓ Email support</li>
+          <li>✓ Basic analytics</li>
+        </ul>
+      </div>
+
+      <div class="rounded-2xl border-2 border-indigo-600 p-8 relative bg-white shadow-sm">
+        <span class="absolute -top-3 left-8 px-2 py-0.5 text-xs rounded-full bg-indigo-600 text-white">Most popular</span>
+        <div class="text-sm font-medium text-indigo-600">Pro</div>
+        <div class="mt-4"><span class="text-4xl font-semibold">$79</span><span class="text-slate-500">/mo</span></div>
+        <p class="mt-2 text-sm text-slate-500">For growing teams that need collaboration + integrations.</p>
+        <a href="#" class="mt-6 block text-center text-sm py-2.5 rounded-md bg-indigo-600 text-white hover:bg-indigo-700">Start 14-day trial</a>
+        <ul class="mt-8 space-y-3 text-sm">
+          <li>✓ Unlimited projects</li>
+          <li>✓ 500k events / month</li>
+          <li>✓ Priority support</li>
+          <li>✓ Advanced analytics + dashboards</li>
+          <li>✓ SSO + SAML</li>
+        </ul>
+      </div>
+
+      <div class="rounded-2xl border border-slate-200 p-8">
+        <div class="text-sm font-medium text-slate-600">Enterprise</div>
+        <div class="mt-4"><span class="text-4xl font-semibold">Custom</span></div>
+        <p class="mt-2 text-sm text-slate-500">Volume pricing, security review, dedicated account team.</p>
+        <a href="#" class="mt-6 block text-center text-sm py-2.5 rounded-md bg-slate-900 text-white hover:bg-slate-800">Contact sales</a>
+        <ul class="mt-8 space-y-3 text-sm">
+          <li>✓ Everything in Pro</li>
+          <li>✓ Custom volume + SLA</li>
+          <li>✓ Audit logs + compliance</li>
+          <li>✓ Dedicated CSM</li>
+          <li>✓ SOC2 + DPA</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="mx-auto max-w-5xl px-6 pb-16">
+      <h2 class="text-center text-sm uppercase tracking-wide text-slate-500 mb-6">Compare plans</h2>
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="text-left border-b border-slate-200">
+            <th class="py-3 font-medium text-slate-500">Feature</th>
+            <th class="py-3 font-medium">Starter</th>
+            <th class="py-3 font-medium text-indigo-600">Pro</th>
+            <th class="py-3 font-medium">Enterprise</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr><td class="py-2.5">Projects</td><td>3</td><td>Unlimited</td><td>Unlimited</td></tr>
+          <tr><td class="py-2.5">Events / month</td><td>10k</td><td>500k</td><td>Custom</td></tr>
+          <tr><td class="py-2.5">SSO + SAML</td><td>—</td><td>✓</td><td>✓</td></tr>
+          <tr><td class="py-2.5">Audit logs</td><td>—</td><td>—</td><td>✓</td></tr>
+          <tr><td class="py-2.5">Custom SLA</td><td>—</td><td>—</td><td>✓</td></tr>
+          <tr><td class="py-2.5">Dedicated CSM</td><td>—</td><td>—</td><td>✓</td></tr>
+          <tr><td class="py-2.5">Priority support</td><td>—</td><td>✓</td><td>✓</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="mx-auto max-w-3xl px-6 pb-20">
+      <h2 class="text-center text-2xl font-semibold tracking-tight mb-6">Frequently asked</h2>
+      <div class="divide-y divide-slate-200">
+        <details class="py-4"><summary class="font-medium cursor-pointer">Can I cancel anytime?</summary><p class="mt-2 text-slate-600">Yes — your plan stays active until the end of the current billing period.</p></details>
+        <details class="py-4"><summary class="font-medium cursor-pointer">Do you offer annual billing?</summary><p class="mt-2 text-slate-600">Yes; toggle to yearly above for a 20% discount on Starter and Pro.</p></details>
+        <details class="py-4"><summary class="font-medium cursor-pointer">Is my data secure?</summary><p class="mt-2 text-slate-600">SOC 2 Type II + data processing addendum on Enterprise. All plans use encryption in transit + at rest.</p></details>
+        <details class="py-4"><summary class="font-medium cursor-pointer">What if I exceed my event limit?</summary><p class="mt-2 text-slate-600">We email at 80% and 100%; usage continues, billed at $0.50 per 1k extra events.</p></details>
+      </div>
+    </section>
+
+    <footer class="border-t border-slate-200 py-8 text-center text-sm text-slate-500">
+      © {{current_year}} {{brand_name}} · <a href="#" class="hover:text-slate-700">Terms</a> · <a href="#" class="hover:text-slate-700">Privacy</a>
+    </footer>
+  </body>
+</html>

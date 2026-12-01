@@ -1,0 +1,2 @@
+DROP INDEX IF EXISTS agent_provider_child_observations_cursor_observed_idx;
+DROP TABLE IF EXISTS agent_provider_child_observations;

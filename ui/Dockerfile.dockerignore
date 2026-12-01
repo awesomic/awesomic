@@ -1,0 +1,12 @@
+# ui/Dockerfile builds from the repository root so it can install from the root
+# bun.lock. Send only what that build reads: workspace manifests, the lock, the
+# graph check and the ui sources (ui/.env included: Vite reads build-time
+# settings from it on the build host, as it did before this file existed).
+*
+!package.json
+!bun.lock
+!worker-engine/package.json
+!scripts/ui-dependency-graph.ts
+!ui/
+ui/node_modules
+ui/dist

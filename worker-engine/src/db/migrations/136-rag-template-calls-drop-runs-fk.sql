@@ -1,0 +1,1 @@
+ALTER TABLE rag_template_calls DROP CONSTRAINT IF EXISTS rag_template_calls_run_id_fkey;

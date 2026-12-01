@@ -1,0 +1,4 @@
+.hero { padding: 80px 24px; max-width: 1024px; margin: 0 auto; }
+.hero h1 { color: #0f172a; font-size: 48px; font-weight: 700; }
+.hero p { color: #64748b; font-size: 20px; }
+.btn { background: #0ea5e9; color: #ffffff; padding: 12px 32px; }

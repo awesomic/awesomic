@@ -1,0 +1,125 @@
+name: somic-${COMPOSE_PROJECT_SUFFIX:-local}
+
+services:
+  worker:
+    build:
+      context: .
+      dockerfile: worker-engine/Dockerfile
+      # The bind mount and named volumes below mask the image's node_modules,
+      # so local dev needs the stage that keeps a pristine copy in /deps for the
+      # entrypoint to restore from.
+      target: runtime-dev
+    # Each host chat runs as its own Linux user, so the worker is root in its
+    # container with only the eight capabilities that switching users needs
+    # (no SYS_ADMIN, no privileged mode). Chats run with none. Production keeps
+    # the image's `USER worker`; deploy/worker-host-lane.override.yml carries
+    # this same block for its kill switch.
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, SETGID, SETUID, SETPCAP]
+    security_opt: ["no-new-privileges:true"]
+    ports: ["127.0.0.1:${WORKER_PORT:-3103}:3000"]
+    volumes:
+      - .:/app
+      - worker_root_node_modules:/app/node_modules
+      - worker_pkg_node_modules:/app/worker-engine/node_modules
+      # Landlock path-beneath rules need a Linux-native filesystem. Docker
+      # Desktop's macOS bind mount cannot safely enforce the project boundary.
+      - worker_artifacts:/app/worker-engine/artifacts
+    env_file: ./worker-engine/.env
+    environment:
+      # Override networking for Docker-internal communication
+      REDIS_URL: redis://redis:6379
+      DATABASE_URL: postgresql://worker:worker_dev@postgres:5432/worker_engine
+      PORT: "3000"
+      # Local Video Studio must never spend provider credits by default.
+      MOCK_VIDEO_PROVIDER: "${MOCK_VIDEO_PROVIDER:-1}"
+      # Same number as stop_grace_period below (worker-engine/src/shared/worker-shutdown-timings.ts).
+      WORKER_STOP_GRACE_SECONDS: ${WORKER_STOP_GRACE_SECONDS:-670}
+    command: ["bun", "src/main.ts"]
+    stop_grace_period: ${WORKER_STOP_GRACE_SECONDS:-670}s
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:3000/health"]
+      
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          memory: 8g
+          cpus: "4"
+
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:${REDIS_PORT:-6383}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    volumes:
+      - redis_data:/data
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+
+  postgres:
+    # pgvector/pgvector:pg16 = postgres:16 + pgvector >= 0.7.
+    # Required for migration 063 (template_embeddings, vector(1536) HNSW).
+    # See worker-engine/src/db/migrations/063-template-embeddings.sql.
+    image: pgvector/pgvector:pg16
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5436}:5432"]
+    environment:
+      POSTGRES_DB: worker_engine
+      POSTGRES_USER: worker
+      POSTGRES_PASSWORD: worker_dev
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U worker"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    deploy:
+      resources:
+        limits:
+          memory: 1g
+
+  # PPTX sidecar — Python 3.12 + python-pptx. The worker calls it lazily for
+  # `pptx_screens` and `pptx_editable` exports; failures fail the export, not
+  # the worker. Not in the worker's depends_on chain by design.
+  #
+  # Host port binding: 127.0.0.1 only. The sidecar has no auth — it trusts the
+  # Docker network. Worker reaches it via Docker DNS (`pptx-sidecar:8000`); the
+  # host port is for local debugging only and must not be exposed to LAN/WAN.
+
+  pptx-sidecar:
+    build:
+      context: ./sidecars/pptx
+    ports: ["127.0.0.1:${PPTX_SIDECAR_PORT:-3104}:8000"]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "1"
+
+volumes:
+  worker_root_node_modules:
+  worker_pkg_node_modules:
+  worker_artifacts:
+  redis_data:
+  pg_data:

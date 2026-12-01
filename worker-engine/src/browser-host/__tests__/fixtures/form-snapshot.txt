@@ -1,0 +1,8 @@
+- heading "Sign in fixture" [level=1, ref=e1]
+- textbox "Email" [ref=e4]: person@example.com
+- textbox "Password" [ref=e5]: ••••••••••••••
+- textbox "Code" [ref=e6]: 937451
+- textbox "Card number" [ref=e2]: 4111111111111111
+- textbox "Note" [ref=e7]
+- button "Go" [ref=e3]
+- paragraph: Your code 937451 was sent to you.

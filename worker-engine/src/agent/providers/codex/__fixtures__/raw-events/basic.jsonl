@@ -1,0 +1,7 @@
+{"type":"thread.started","thread_id":"codex-thread-1"}
+{"type":"item.started","item":{"id":"mcp-1","type":"mcp_tool_call","server":"browser","tool":"screenshot","arguments":{"url":"http://localhost"}}}
+{"type":"item.completed","item":{"id":"mcp-1","type":"mcp_tool_call","server":"browser","tool":"screenshot","arguments":{"url":"http://localhost"},"status":"completed","result":{"content":[],"structured_content":{"ok":true}}}}
+{"type":"item.completed","item":{"id":"reason-1","type":"reasoning","text":"Planning the edit."}}
+{"type":"item.completed","item":{"id":"msg-1","type":"agent_message","text":"Done."}}
+{"type":"item.completed","item":{"id":"file-1","type":"file_change","status":"completed","changes":[{"path":"index.html","kind":"add"}]}}
+{"type":"turn.completed","model":"gpt-5-codex","usage":{"input_tokens":10,"cached_input_tokens":2,"output_tokens":5,"reasoning_output_tokens":1}}

@@ -1,0 +1,255 @@
+/*
+ * Mira on a touch tablet. An iPad keeps the desktop shell and its type scale —
+ * at Retina density a CSS pixel there is about the size it is on a laptop — but
+ * a finger is not a cursor: 28px menu rows and 28px fields miss, and a focused
+ * field under 16px makes iOS zoom the page. So the same markers grow their hit
+ * area here (rows and fields to 40px) and editables reach 16px; colour, radius
+ * and the reading type scale stay Mira's desktop values.
+ *
+ * The query is "a coarse pointer that is not a phone": the phone half is
+ * `mira-phone.css` (the shell's phone predicate), so the two never both apply.
+ * A desktop with a mouse or trackpad never matches, at any window width.
+ *
+ * Unlayered on purpose, like mira.css and mira-phone.css: these have to outrank
+ * the preset they resize. A call site that pins a size with `!` keeps it.
+ */
+@media (pointer: coarse) and (min-width: 768px) and (min-height: 501px), (pointer: coarse) and (min-width: 1025px) {
+  .style-mira {
+    /* MARK: Input */
+    .cn-input {
+      @apply h-10 px-2.5 text-base file:h-7 file:text-sm;
+    }
+
+    .cn-textarea {
+      @apply px-2.5 py-2 text-base;
+    }
+
+    .cn-input-group {
+      @apply min-h-10;
+    }
+
+    .cn-input-group-input {
+      @apply h-full;
+    }
+
+    /* MARK: Select
+     * The trigger rule names the real control, a button: the welcome scenes
+     * draw composer pills with the same marker as a picture of the desktop. */
+    button.cn-select-trigger {
+      @apply gap-2 px-2.5 text-sm data-[size=default]:h-10 data-[size=sm]:h-10 [&_svg:not([class*='size-'])]:size-4;
+    }
+
+    .cn-select-trigger-icon {
+      @apply size-4;
+    }
+
+    .cn-select-content {
+      @apply min-w-40;
+    }
+
+    .cn-select-item {
+      @apply min-h-10 gap-2.5 py-2 pr-9 pl-2.5 text-sm [&_svg:not([class*='size-'])]:size-4;
+    }
+
+    .cn-select-item-indicator {
+      @apply right-2.5;
+    }
+
+    .cn-select-label {
+      @apply px-2.5 py-2;
+    }
+
+    /* MARK: Dropdown Menu */
+    .cn-dropdown-menu-content,
+    .cn-dropdown-menu-sub-content {
+      @apply max-w-(--radix-dropdown-menu-content-available-width) min-w-40;
+    }
+
+    .cn-dropdown-menu-item,
+    .cn-dropdown-menu-sub-trigger {
+      @apply min-h-10 gap-2.5 px-2.5 py-2 text-sm data-[inset]:pl-9 [&_svg:not([class*='size-'])]:size-4;
+    }
+
+    .cn-dropdown-menu-checkbox-item,
+    .cn-dropdown-menu-radio-item {
+      @apply min-h-10 gap-2.5 py-2 pr-9 pl-2.5 text-sm data-[inset]:pl-9 [&_svg:not([class*='size-'])]:size-4;
+    }
+
+    .cn-dropdown-menu-item-indicator {
+      @apply right-2.5;
+    }
+
+    .cn-dropdown-menu-label {
+      @apply px-2.5 py-2 data-[inset]:pl-9;
+    }
+
+    .cn-dropdown-menu-shortcut {
+      @apply text-xs;
+    }
+
+    /* MARK: Context Menu */
+    .cn-context-menu-content,
+    .cn-context-menu-sub-content {
+      @apply max-w-(--radix-context-menu-content-available-width) min-w-40;
+    }
+
+    .cn-context-menu-item,
+    .cn-context-menu-sub-trigger {
+      @apply min-h-10 gap-2.5 px-2.5 py-2 text-sm data-[inset]:pl-9 [&_svg:not([class*='size-'])]:size-4;
+    }
+
+    .cn-context-menu-radio-item {
+      @apply min-h-10 gap-2.5 py-2 pr-9 pl-2.5 text-sm data-[inset]:pl-9 [&_svg:not([class*='size-'])]:size-4;
+    }
+
+    .cn-context-menu-item-indicator {
+      @apply right-2.5;
+    }
+
+    /* MARK: Command */
+    .cn-command-item {
+      @apply min-h-10 gap-2.5 px-2.5 py-2 text-sm [&_svg:not([class*='size-'])]:size-4;
+    }
+
+    .cn-command-group {
+      @apply **:[[cmdk-group-heading]]:px-2.5;
+    }
+
+    .cn-command-input {
+      @apply text-base;
+    }
+
+    .cn-command-input-icon {
+      @apply size-4;
+    }
+
+    .cn-command-shortcut {
+      @apply text-xs;
+    }
+
+    /* The palette opens near the top, like Spotlight on iPad: the on-screen
+     * keyboard takes the lower half in landscape, and a palette centred on a
+     * third of the screen would draw its results underneath it. */
+    .cn-command-dialog {
+      @apply max-w-lg;
+      top: max(calc(var(--app-inset-top) + 1.5rem), 10dvh);
+    }
+
+    .cn-command-dialog .cn-command-list {
+      max-height: min(24rem, calc(100dvh - 10dvh - 8rem));
+    }
+
+    /* MARK: Dialog, Alert Dialog, Sheet */
+    .cn-dialog-content,
+    .cn-alert-dialog-content {
+      @apply max-w-md;
+    }
+
+    .cn-dialog-close,
+    .cn-sheet-close {
+      @apply size-8 [&_svg:not([class*='size-'])]:size-4;
+    }
+
+    .cn-dialog-close {
+      @apply top-2.5 right-2.5;
+    }
+
+    .cn-dialog-footer,
+    .cn-alert-dialog-footer,
+    .cn-sheet-footer,
+    .cn-drawer-footer {
+      .cn-button-size-sm:not(.cn-button-variant-link),
+      .cn-button-size-default:not(.cn-button-variant-link) {
+        @apply h-9 px-3 text-sm has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5;
+      }
+
+      .cn-button-size-lg:not(.cn-button-variant-link) {
+        @apply h-10 px-3.5 text-sm;
+      }
+    }
+  }
+}
+
+/*
+ * Layered rather than unlayered, so a call site's own utilities still decide:
+ * a dialog that sets its own height cap or `overflow-hidden` keeps it, and a
+ * control that already draws its own `after:` wins outright.
+ */
+@layer components {
+  @media (pointer: coarse) and (min-width: 768px) and (min-height: 501px), (pointer: coarse) and (min-width: 1025px) {
+    .style-mira {
+      /* A dialog never grows past the screen: an installed iPad app shrinks the
+       * layout viewport for the keyboard, so `100%` follows it and the primary
+       * button stays reachable by scrolling the dialog instead of hiding under
+       * the keys. `dvh` covers Safari's own toolbars. */
+      .cn-dialog-content,
+      .cn-alert-dialog-content {
+        max-height: min(
+          calc(100dvh - 2rem - var(--app-inset-top) - var(--app-inset-bottom)),
+          calc(100% - 2rem - var(--app-inset-top) - var(--app-inset-bottom))
+        );
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+
+      /* Hit areas: an invisible `::after` grows the target to 44px without
+       * moving anything — the close button sits in the dialog's corner, the
+       * toggles beside their labels. `relative` only gives the pseudo-element
+       * a box to grow from; a close button the preset or its panel already
+       * positions keeps that position, since both outrank this layer. */
+      .cn-dialog-close,
+      .cn-sheet-close,
+      [data-slot="switch"],
+      [data-slot="checkbox"],
+      [data-slot="radio-group-item"] {
+        --hit-target: 2.75rem;
+        position: relative;
+      }
+
+      .cn-dialog-close::after,
+      .cn-sheet-close::after,
+      [data-slot="switch"]::after,
+      [data-slot="checkbox"]::after,
+      [data-slot="radio-group-item"]::after {
+        content: "";
+        position: absolute;
+        inset: min(0px, calc((100% - var(--hit-target)) / 2));
+      }
+
+      .cn-dialog-footer .cn-button,
+      .cn-alert-dialog-footer .cn-button {
+        position: relative;
+      }
+
+      .cn-dialog-footer .cn-button::after,
+      .cn-alert-dialog-footer .cn-button::after {
+        content: "";
+        position: absolute;
+        inset: min(0px, calc((100% - 2.5rem) / 2));
+      }
+    }
+  }
+
+  /*
+   * A bottom sheet on a touch screen wider than a phone (an iPad mini held
+   * upright keeps the phone shell at 744px) would otherwise stretch edge to
+   * edge; there it rises as a centred card at a readable width instead, the
+   * way iPadOS presents a sheet. This is the one cap every bottom drawer gets
+   * (action sheets, rename, history, sharing); call sites do not add their own.
+   * The width floor is the `phone-wide` variant's (index.css), so the sheet
+   * lines up with that shell's `max-w-xl` column; no phone is that wide upright.
+   *
+   * A phone held sideways (the second query, the `phone-landscape` variant's)
+   * gets the same card: edge to edge on a 956px Pro Max the rows would start
+   * under the Dynamic Island, and a 36rem list is easier to read anyway. Its
+   * side insets are subtracted so a narrower landscape phone (the iPhone Duo's
+   * cover screen is 678px) still keeps the card clear of both; they are 0 on
+   * an iPad, where this resolves to the plain 36rem cap.
+   */
+  @media (pointer: coarse) and (min-width: 600px) and (min-height: 501px), (pointer: coarse) and (min-width: 600px) and (max-width: 1024px) and (max-height: 500px) {
+    .style-mira [data-slot="drawer-content"][data-vaul-drawer-direction="bottom"] {
+      max-width: min(36rem, calc(100% - 1rem - var(--app-inset-left) - var(--app-inset-right)));
+      margin-inline: auto;
+    }
+  }
+}

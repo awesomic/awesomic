@@ -1,0 +1,3 @@
+
+DROP TABLE IF EXISTS design_direction_variants CASCADE;
+DROP TABLE IF EXISTS design_directions CASCADE;

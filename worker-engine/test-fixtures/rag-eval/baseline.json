@@ -1,0 +1,13 @@
+{
+  "_note": "Locked retrieval baseline. Updated only by PRs labeled 'rag-baseline'. Populated after the first `bun run rag:eval` run against the seeded corpus on a real OPENROUTER_API_KEY.",
+  "corpus_slugs": ["crm-dashboard", "b2b-saas-pricing", "agency-portfolio"],
+  "embed_model": "openai/text-embedding-3-large",
+  "embed_dim": 1536,
+  "metrics": {
+    "precision_at_1": null,
+    "precision_at_3": null,
+    "high_band_recall": null,
+    "low_band_correct_rejection": null
+  },
+  "captured_at": null
+}

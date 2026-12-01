@@ -1,0 +1,882 @@
+/* Every marker skips elements inside a `style-maia` surface (see maia.css); `:where` keeps
+ * the guard at zero specificity, so Mira's own cascade is unchanged everywhere else. */
+.style-mira {
+  /* MARK: Badge */
+  .cn-badge:not(:where(.style-maia *)) {
+    @apply h-5 gap-1 rounded-full border border-transparent px-2 py-0.5 text-[0.625rem] font-medium transition-all has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&>svg]:size-2.5!;
+  }
+
+  .cn-badge-variant-default:not(:where(.style-maia *)) {
+    @apply bg-primary text-primary-foreground [a]:hover:bg-primary/80;
+  }
+
+  .cn-badge-variant-secondary:not(:where(.style-maia *)) {
+    @apply bg-secondary text-secondary-foreground [a]:hover:bg-secondary/80;
+  }
+
+  .cn-badge-variant-outline:not(:where(.style-maia *)) {
+    @apply border-border text-foreground [a]:hover:bg-muted [a]:hover:text-muted-foreground bg-input/20 dark:bg-input/30;
+  }
+
+  .cn-badge-variant-destructive:not(:where(.style-maia *)) {
+    @apply bg-destructive/10 [a]:hover:bg-destructive/20 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 text-destructive dark:bg-destructive/20;
+  }
+
+  .cn-badge-variant-success:not(:where(.style-maia *)) {
+    @apply border-emerald-600/30 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/15 dark:text-emerald-300;
+  }
+
+  .cn-badge-variant-neutral:not(:where(.style-maia *)) {
+    @apply bg-muted text-muted-foreground;
+  }
+
+  .cn-badge-variant-warning:not(:where(.style-maia *)) {
+    @apply border-amber-600/30 bg-amber-500/10 text-amber-700 dark:border-amber-400/30 dark:bg-amber-500/15 dark:text-amber-300;
+  }
+
+  .cn-badge-variant-info:not(:where(.style-maia *)) {
+    @apply border-blue-600/30 bg-blue-500/10 text-blue-700 dark:border-blue-400/30 dark:bg-blue-500/15 dark:text-blue-300;
+  }
+
+  .cn-badge-size-default:not(:where(.style-maia *)) {
+    @apply h-5 px-2 py-0.5 text-[0.625rem];
+  }
+
+  .cn-badge-size-sm:not(:where(.style-maia *)) {
+    @apply h-4 px-1.5 py-0 text-[0.5625rem];
+  }
+
+  /* Card tags on surfaces with larger type (Explore Featured): 22px tall with a 12px label. */
+  .cn-badge-size-md:not(:where(.style-maia *)) {
+    @apply h-5.5 px-2 py-0 text-xs;
+  }
+
+  .cn-badge-variant-ghost:not(:where(.style-maia *)) {
+    @apply hover:bg-muted hover:text-muted-foreground dark:hover:bg-muted/50;
+  }
+
+  .cn-badge-variant-link:not(:where(.style-maia *)) {
+    @apply text-primary underline-offset-4 hover:underline;
+  }
+
+  /* MARK: Breadcrumb */
+  .cn-breadcrumb-list:not(:where(.style-maia *)) {
+    @apply text-muted-foreground gap-1.5 text-xs/relaxed;
+  }
+
+  .cn-breadcrumb-item:not(:where(.style-maia *)) {
+    @apply gap-1;
+  }
+
+  .cn-breadcrumb-link:not(:where(.style-maia *)) {
+    @apply hover:text-foreground transition-colors;
+  }
+
+  .cn-breadcrumb-page:not(:where(.style-maia *)) {
+    @apply text-foreground font-normal;
+  }
+
+  .cn-breadcrumb-separator:not(:where(.style-maia *)) {
+    @apply [&>svg]:size-3.5;
+  }
+
+  .cn-breadcrumb-ellipsis:not(:where(.style-maia *)) {
+    @apply size-4 [&>svg]:size-3.5;
+  }
+
+  /* MARK: Button */
+  .cn-button:not(:where(.style-maia *)) {
+    @apply focus-visible:border-ring focus-visible:ring-ring/30 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 rounded-md border border-transparent bg-clip-padding text-xs/relaxed font-medium focus-visible:ring-2 aria-invalid:ring-2 active:not-aria-[haspopup]:translate-y-px [&_svg:not([class*='size-'])]:size-4;
+  }
+
+  .cn-button-variant-default:not(:where(.style-maia *)) {
+    @apply bg-primary text-primary-foreground hover:bg-primary/80;
+  }
+
+  .cn-button-variant-outline:not(:where(.style-maia *)) {
+    @apply border-border dark:bg-input/30 hover:bg-input/50 hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground;
+  }
+
+  .cn-button-variant-secondary:not(:where(.style-maia *)) {
+    @apply bg-secondary text-secondary-foreground hover:bg-secondary/80 aria-expanded:bg-secondary aria-expanded:text-secondary-foreground;
+  }
+
+  .cn-button-variant-ghost:not(:where(.style-maia *)) {
+    @apply hover:bg-muted hover:text-foreground dark:hover:bg-muted/50 aria-expanded:bg-muted aria-expanded:text-foreground;
+  }
+
+  .cn-button-variant-destructive:not(:where(.style-maia *)) {
+    @apply bg-destructive/10 hover:bg-destructive/20 focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 dark:bg-destructive/20 text-destructive focus-visible:border-destructive/40 dark:hover:bg-destructive/30;
+  }
+
+  .cn-button-variant-link:not(:where(.style-maia *)) {
+    @apply text-primary underline-offset-4 hover:underline;
+  }
+
+  .cn-button-size-xs:not(:where(.style-maia *)) {
+    @apply h-5 gap-1 rounded-sm px-2 text-[0.625rem] has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-2.5;
+  }
+
+  .cn-button-size-sm:not(:where(.style-maia *)) {
+    @apply h-6 gap-1 px-2 text-xs/relaxed has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3;
+  }
+
+  .cn-button-size-default:not(:where(.style-maia *)) {
+    @apply h-7 gap-1 px-2 text-xs/relaxed has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5;
+  }
+
+  .cn-button-size-lg:not(:where(.style-maia *)) {
+    @apply h-8 gap-1 px-2.5 text-xs/relaxed has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-4;
+  }
+
+  .cn-button-size-icon-xs:not(:where(.style-maia *)) {
+    @apply size-5 rounded-sm [&_svg:not([class*='size-'])]:size-2.5;
+  }
+
+  .cn-button-size-icon-sm:not(:where(.style-maia *)) {
+    @apply size-6 [&_svg:not([class*='size-'])]:size-3;
+  }
+
+  .cn-button-size-icon:not(:where(.style-maia *)) {
+    @apply size-7 [&_svg:not([class*='size-'])]:size-3.5;
+  }
+
+  .cn-button-size-icon-lg:not(:where(.style-maia *)) {
+    @apply size-8 [&_svg:not([class*='size-'])]:size-4;
+  }
+
+  /* Shared send target: generous horizontal padding, a soft pill and an honest empty state. */
+  .cn-button-size-composer:not(:where(.style-maia *)) {
+    @apply h-9 min-h-9 min-w-24 gap-2 rounded-full px-5 text-sm font-medium disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100 [&_svg]:size-4;
+  }
+
+  .cn-button-size-composer-icon:not(:where(.style-maia *)) {
+    @apply h-10 min-h-10 min-w-16 gap-2 rounded-full px-4 disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100 [&_svg]:size-4;
+  }
+
+  /* Starter chips over the /new hero: pill, translucent, regular weight. Declared after the
+     sizes so its height, gap, padding and icon size win over `size="sm"` at equal specificity:
+     32px tall with 14px labels on desktop, 36px on phones. `relative isolate overflow-hidden` hold
+     the cursor glow (CURSOR_GLOW_CLASS) inside the pill. The glass is a deliberate design call: the
+     chips sit on the /new photo, not on a theme surface. The picked chip reads as pressed: a
+     dark pill with white ink. The app ships light only (nothing sets `.dark`); a dark theme would need these pinned too. */
+  .cn-button-variant-chip:not(:where(.style-maia *)),
+  .cn-button-variant-chip-quiet:not(:where(.style-maia *)) {
+    @apply h-8 gap-1.5 rounded-full px-3 text-sm font-normal backdrop-blur-sm [&_svg:not([class*='size-'])]:size-3.5 phone:h-9 phone:gap-2 phone:px-3.5 phone:[&_svg:not([class*='size-'])]:size-4;
+  }
+
+  .cn-button-variant-chip:not(:where(.style-maia *)) {
+    @apply relative isolate overflow-hidden border-white/50 bg-white/50 text-foreground hover:bg-white/70 [&_svg]:text-muted-foreground aria-pressed:border-foreground aria-pressed:bg-foreground aria-pressed:text-background aria-pressed:hover:bg-foreground/90 aria-pressed:[&_svg]:text-background;
+  }
+
+  /* The chip row's own controls ("+N more", "Show less"): same pill, quieter. */
+  .cn-button-variant-chip-quiet:not(:where(.style-maia *)) {
+    @apply border-white/40 bg-white/25 text-muted-foreground hover:bg-white/50 hover:text-foreground;
+  }
+
+  /* A full-width action row inside a card (the phone reasoning card's "View full process"):
+     flush edges, left-aligned, 48px tap height. Declared after the sizes so it wins over `size="lg"`. */
+  .cn-button-variant-row:not(:where(.style-maia *)) {
+    @apply h-12 w-full min-w-0 justify-start gap-3 rounded-none px-4 text-sm font-medium text-foreground hover:bg-muted/40;
+  }
+
+  /* A person or chat in a plain list (the phone Chats search): flush, left-aligned, the list's own type
+     and height, no hover fill — it sits among link rows that have none. Declared after the sizes. */
+  .cn-button-variant-list-row:not(:where(.style-maia *)) {
+    @apply h-auto w-full min-w-0 justify-start gap-3 rounded-none px-0 py-3 text-base font-normal text-foreground;
+  }
+
+  /* A link inside text, a list or a table cell (a team or person name on the admin pages): the
+     link's look at the text's own size, no button box. Declared after the sizes so it wins over
+     the default size; mira-phone.css leaves it out of the phone sizes, as it does `link`. */
+  .cn-button-variant-link-inline:not(:where(.style-maia *)) {
+    @apply h-auto max-w-full px-0 text-sm text-primary underline-offset-4 hover:underline;
+  }
+
+  /* An image that opens the full-screen viewer — in chat, attachments, Markdown previews. The
+     picture is the control: pair it with `size="media"`, which no rule sizes, so neither the
+     desktop nor the phone sizes pin its height. Rounded, with a hairline edge so a white
+     screenshot still reads against the page. Display, width and position stay utilities
+     (`chatImageFrameVariants`) so a caller's `hidden` still wins over this unlayered rule. */
+  .cn-button-variant-media:not(:where(.style-maia *)) {
+    @apply cursor-zoom-in overflow-hidden rounded-xl border-0 bg-muted transition-[filter] duration-200 after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:ring-1 after:ring-foreground/10 after:ring-inset hover:brightness-95;
+  }
+
+  /* A chat reply's quote of the original (name + one line): plain muted text with no button box,
+     which jumps to the original. Pair it with `size="media"`, which no rule sizes, so neither the
+     desktop nor the phone sizes pin its height; declared after the sizes, like `link-inline`. */
+  .cn-button-variant-quote:not(:where(.style-maia *)) {
+    @apply h-auto max-w-full min-w-0 justify-start rounded-none border-0 p-0 text-start text-xs font-normal text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring active:scale-100;
+  }
+
+  /* MARK: Avatar */
+  .cn-avatar:not(:where(.style-maia *)) {
+    @apply size-8 rounded-full after:rounded-full data-[size=lg]:size-10 data-[size=sm]:size-6;
+  }
+
+  .cn-avatar-fallback:not(:where(.style-maia *)) {
+    @apply bg-muted text-muted-foreground rounded-full;
+  }
+
+  .cn-avatar-image:not(:where(.style-maia *)) {
+    @apply rounded-full;
+  }
+
+  .cn-avatar-badge:not(:where(.style-maia *)) {
+    @apply bg-primary text-primary-foreground ring-background;
+  }
+
+  .cn-avatar-group-count:not(:where(.style-maia *)) {
+    @apply bg-muted text-muted-foreground size-8 rounded-full text-xs/relaxed group-has-data-[size=lg]/avatar-group:size-10 group-has-data-[size=sm]/avatar-group:size-6 [&>svg]:size-4 group-has-data-[size=lg]/avatar-group:[&>svg]:size-5 group-has-data-[size=sm]/avatar-group:[&>svg]:size-3;
+  }
+
+  /* MARK: Card */
+  .cn-card:not(:where(.style-maia *)) {
+    @apply ring-foreground/10 bg-card text-card-foreground gap-4 overflow-hidden rounded-lg py-4 text-xs/relaxed ring-1 has-[>img:first-child]:pt-0 data-[size=sm]:gap-3 data-[size=sm]:py-3 *:[img:first-child]:rounded-t-lg *:[img:last-child]:rounded-b-lg;
+  }
+
+  .cn-card-header:not(:where(.style-maia *)) {
+    @apply gap-1 rounded-t-lg px-4 group-data-[size=sm]/card:px-3 [.border-b]:pb-4 group-data-[size=sm]/card:[.border-b]:pb-3;
+  }
+
+  .cn-card-title:not(:where(.style-maia *)) {
+    @apply text-sm font-medium;
+  }
+
+  .cn-font-heading:not(:where(.style-maia *)) {
+    @apply font-heading;
+  }
+
+  .cn-card-description:not(:where(.style-maia *)) {
+    @apply text-muted-foreground text-xs/relaxed;
+  }
+
+  .cn-card-content:not(:where(.style-maia *)) {
+    @apply px-4 group-data-[size=sm]/card:px-3;
+  }
+
+  .cn-card-footer:not(:where(.style-maia *)) {
+    @apply rounded-b-lg px-4 group-data-[size=sm]/card:px-3 [.border-t]:pt-4 group-data-[size=sm]/card:[.border-t]:pt-3;
+  }
+
+  /* MARK: Input */
+  .cn-input:not(:where(.style-maia *)) {
+    @apply bg-input/20 dark:bg-input/30 border-input focus-visible:border-ring focus-visible:ring-ring/30 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 h-7 rounded-md border px-2 py-0.5 text-sm transition-colors file:h-6 file:text-xs/relaxed file:font-medium focus-visible:ring-2 aria-invalid:ring-2 md:text-xs/relaxed;
+  }
+
+  /* MARK: Skeleton */
+  .cn-skeleton:not(:where(.style-maia *)) {
+    @apply bg-muted rounded-md;
+  }
+
+  /* MARK: Textarea */
+  .cn-textarea:not(:where(.style-maia *)) {
+    @apply border-input bg-input/20 dark:bg-input/30 focus-visible:border-ring focus-visible:ring-ring/30 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 resize-none rounded-md border px-2 py-2 text-sm transition-colors focus-visible:ring-2 aria-invalid:ring-2 md:text-xs/relaxed;
+  }
+
+  /* MARK: Toggle */
+  .cn-toggle:not(:where(.style-maia *)) {
+    @apply hover:text-foreground aria-pressed:bg-muted focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive data-[state=on]:bg-muted gap-1 rounded-md text-xs font-medium transition-all [&_svg:not([class*='size-'])]:size-4;
+  }
+
+  .cn-toggle-variant-default:not(:where(.style-maia *)) {
+    @apply bg-transparent;
+  }
+
+  .cn-toggle-variant-outline:not(:where(.style-maia *)) {
+    @apply border-input hover:bg-muted border bg-transparent;
+  }
+
+  .cn-toggle-size-default:not(:where(.style-maia *)) {
+    @apply h-7 min-w-7 px-2 has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5;
+  }
+
+  .cn-toggle-size-sm:not(:where(.style-maia *)) {
+    @apply h-6 min-w-6 rounded-[min(var(--radius-md),8px)] px-2 text-[0.625rem] has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3;
+  }
+
+  .cn-toggle-size-lg:not(:where(.style-maia *)) {
+    @apply h-8 min-w-8 px-2.5 has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2;
+  }
+
+  /* A pickable card (Plans & pricing): a framed, full-height option whose content lays itself
+     out, picked = primary outline. Declared after `.cn-toggle` so it wins at equal specificity;
+     the phone sheet sizes only default/sm/lg, so it applies there unchanged. */
+  .cn-toggle-size-card:not(:where(.style-maia *)) {
+    @apply h-auto min-w-0 gap-0 rounded-xl border border-border bg-card p-0 text-left text-sm font-normal text-card-foreground shadow-xs whitespace-normal transition-[border-color,box-shadow] hover:border-foreground/30 hover:bg-card focus-visible:ring-2 focus-visible:ring-ring/50 data-[state=on]:border-primary data-[state=on]:bg-card data-[state=on]:ring-1 data-[state=on]:ring-primary;
+  }
+
+  /* MARK: Toggle Group */
+  .cn-toggle-group:not(:where(.style-maia *)) {
+    @apply rounded-md data-[size=sm]:rounded-[min(var(--radius-md),8px)];
+  }
+
+  .cn-toggle-group-item:not(:where(.style-maia *)) {
+    @apply group-data-[spacing=0]/toggle-group:rounded-none group-data-[spacing=0]/toggle-group:px-2 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-end]:pr-1.5 group-data-[spacing=0]/toggle-group:has-data-[icon=inline-start]:pl-1.5 group-data-horizontal/toggle-group:data-[spacing=0]:first:rounded-l-md group-data-vertical/toggle-group:data-[spacing=0]:first:rounded-t-md group-data-horizontal/toggle-group:data-[spacing=0]:last:rounded-r-md group-data-vertical/toggle-group:data-[spacing=0]:last:rounded-b-md;
+  }
+
+  /* MARK: Dropdown Menu */
+  .cn-dropdown-menu-content:not(:where(.style-maia *)) {
+    @apply origin-[var(--radix-dropdown-menu-content-transform-origin)] data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 ring-foreground/10 bg-popover text-popover-foreground min-w-32 rounded-lg p-1 shadow-md ring-1 duration-100;
+  }
+
+  .cn-dropdown-menu-item:not(:where(.style-maia *)) {
+    @apply focus:bg-accent focus:text-accent-foreground data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 dark:data-[variant=destructive]:focus:bg-destructive/20 data-[variant=destructive]:focus:text-destructive min-h-7 gap-2 rounded-md px-2 py-1 text-xs/relaxed data-[inset]:pl-7.5 [&_svg:not([class*='size-'])]:size-3.5;
+  }
+
+  .cn-dropdown-menu-checkbox-item:not(:where(.style-maia *)) {
+    @apply focus:bg-accent focus:text-accent-foreground min-h-7 gap-2 rounded-md py-1.5 pr-8 pl-2 text-xs data-[inset]:pl-7.5 [&_svg:not([class*='size-'])]:size-3.5;
+  }
+
+  .cn-dropdown-menu-radio-item:not(:where(.style-maia *)) {
+    @apply focus:bg-accent focus:text-accent-foreground min-h-7 gap-2 rounded-md py-1.5 pr-8 pl-2 text-xs data-[inset]:pl-7.5 [&_svg:not([class*='size-'])]:size-3.5;
+  }
+
+  .cn-dropdown-menu-item-indicator:not(:where(.style-maia *)) {
+    @apply absolute right-2 flex items-center justify-center;
+  }
+
+  .cn-dropdown-menu-label:not(:where(.style-maia *)) {
+    @apply text-muted-foreground px-2 py-1.5 text-xs data-[inset]:pl-7.5;
+  }
+
+  .cn-dropdown-menu-separator:not(:where(.style-maia *)) {
+    @apply bg-border/50 -mx-1 my-1 h-px;
+  }
+
+  .cn-dropdown-menu-shortcut:not(:where(.style-maia *)) {
+    @apply text-muted-foreground ml-auto text-[0.625rem] tracking-widest;
+  }
+
+  .cn-dropdown-menu-sub-trigger:not(:where(.style-maia *)) {
+    @apply focus:bg-accent focus:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground min-h-7 gap-2 rounded-md px-2 py-1 text-xs data-[inset]:pl-7.5 [&_svg:not([class*='size-'])]:size-3.5;
+  }
+
+  .cn-dropdown-menu-sub-content:not(:where(.style-maia *)) {
+    @apply data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 ring-foreground/10 bg-popover text-popover-foreground min-w-32 rounded-lg p-1 shadow-md ring-1 duration-100;
+  }
+
+  /* MARK: Context Menu — the dropdown menu's look, opened at the pointer */
+  .cn-context-menu-content:not(:where(.style-maia *)) {
+    @apply origin-[var(--radix-context-menu-content-transform-origin)] data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 ring-foreground/10 bg-popover text-popover-foreground min-w-32 rounded-lg p-1 shadow-md ring-1 duration-100;
+  }
+
+  .cn-context-menu-item:not(:where(.style-maia *)) {
+    @apply focus:bg-accent focus:text-accent-foreground data-[variant=destructive]:text-destructive data-[variant=destructive]:focus:bg-destructive/10 dark:data-[variant=destructive]:focus:bg-destructive/20 data-[variant=destructive]:focus:text-destructive min-h-7 gap-2 rounded-md px-2 py-1 text-xs/relaxed data-[inset]:pl-7.5 [&_svg:not([class*='size-'])]:size-3.5;
+  }
+
+  .cn-context-menu-radio-item:not(:where(.style-maia *)) {
+    @apply focus:bg-accent focus:text-accent-foreground min-h-7 gap-2 rounded-md py-1.5 pr-8 pl-2 text-xs data-[inset]:pl-7.5 [&_svg:not([class*='size-'])]:size-3.5;
+  }
+
+  .cn-context-menu-item-indicator:not(:where(.style-maia *)) {
+    @apply absolute right-2 flex items-center justify-center;
+  }
+
+  .cn-context-menu-separator:not(:where(.style-maia *)) {
+    @apply bg-border/50 -mx-1 my-1 h-px;
+  }
+
+  .cn-context-menu-shortcut:not(:where(.style-maia *)) {
+    @apply text-muted-foreground ml-auto text-xs tracking-normal;
+  }
+
+  .cn-context-menu-sub-trigger:not(:where(.style-maia *)) {
+    @apply focus:bg-accent focus:text-accent-foreground data-open:bg-accent data-open:text-accent-foreground min-h-7 gap-2 rounded-md px-2 py-1 text-xs data-[inset]:pl-7.5 [&_svg:not([class*='size-'])]:size-3.5;
+  }
+
+  .cn-context-menu-sub-content:not(:where(.style-maia *)) {
+    @apply data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 ring-foreground/10 bg-popover text-popover-foreground min-w-32 rounded-lg p-1 shadow-md ring-1 duration-100;
+  }
+
+  /* MARK: Tabs */
+  .cn-tabs-list[data-trend-categories]:not(:where(.style-maia *)) {
+    @apply h-8 gap-1 rounded-md p-1;
+  }
+
+  .cn-tabs-list[data-trend-categories] .cn-tabs-trigger:not(:where(.style-maia *)) {
+    @apply h-6 gap-1.5 rounded-[min(var(--radius-md),6px)] px-2.5 text-xs font-medium [&_svg:not([class*='size-'])]:size-3.5;
+  }
+
+  /* MARK: Popover */
+  .cn-popover-content:not(:where(.style-maia *)) {
+    @apply bg-popover text-popover-foreground origin-[var(--radix-popper-transform-origin)] data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 ring-foreground/10 flex flex-col gap-4 rounded-lg p-2.5 text-xs shadow-md ring-1 duration-100;
+  }
+
+  .cn-popover-content-logical:not(:where(.style-maia *)) {
+    @apply data-[side=inline-start]:slide-in-from-right-2 data-[side=inline-end]:slide-in-from-left-2;
+  }
+
+  .cn-popover-header:not(:where(.style-maia *)) {
+    @apply flex flex-col gap-1 text-xs;
+  }
+
+  .cn-popover-title:not(:where(.style-maia *)) {
+    @apply text-sm font-medium;
+  }
+
+  .cn-popover-description:not(:where(.style-maia *)) {
+    @apply text-muted-foreground;
+  }
+
+  /* MARK: Tooltip */
+  .cn-tooltip-content:not(:where(.style-maia *)) {
+    @apply data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-[state=delayed-open]:animate-in data-[state=delayed-open]:fade-in-0 data-[state=delayed-open]:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs has-data-[slot=kbd]:pr-1.5 **:data-[slot=kbd]:relative **:data-[slot=kbd]:isolate **:data-[slot=kbd]:z-50 **:data-[slot=kbd]:rounded-sm;
+  }
+
+  .cn-tooltip-content-logical:not(:where(.style-maia *)) {
+    @apply data-[side=inline-start]:slide-in-from-right-2 data-[side=inline-end]:slide-in-from-left-2;
+  }
+
+  .cn-tooltip-arrow:not(:where(.style-maia *)) {
+    @apply size-2.5 translate-y-[calc(-50%-2px)] rotate-45 rounded-[2px];
+  }
+
+  .cn-tooltip-arrow-logical:not(:where(.style-maia *)) {
+    @apply data-[side=inline-end]:top-1/2! data-[side=inline-end]:-left-1 data-[side=inline-end]:-translate-y-1/2 data-[side=inline-start]:top-1/2! data-[side=inline-start]:-right-1 data-[side=inline-start]:-translate-y-1/2;
+  }
+
+  /* MARK: Select */
+  .cn-select-trigger:not(:where(.style-maia *)) {
+    @apply border-input data-placeholder:text-muted-foreground bg-input/20 dark:bg-input/30 dark:hover:bg-input/50 focus-visible:border-ring focus-visible:ring-ring/30 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 gap-1.5 rounded-md border px-2 py-1.5 text-xs/relaxed transition-colors focus-visible:ring-2 aria-invalid:ring-2 data-[size=default]:h-7 data-[size=sm]:h-6 *:data-[slot=select-value]:flex *:data-[slot=select-value]:gap-1.5 [&_svg:not([class*='size-'])]:size-3.5;
+  }
+
+  .cn-select-value:not(:where(.style-maia *)) {
+    @apply flex flex-1 text-left;
+  }
+
+  .cn-select-trigger-icon:not(:where(.style-maia *)) {
+    @apply text-muted-foreground size-3.5;
+  }
+
+  .cn-select-content:not(:where(.style-maia *)) {
+    @apply bg-popover text-popover-foreground origin-[var(--radix-select-content-transform-origin)] data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 ring-foreground/10 min-w-32 rounded-lg shadow-md ring-1 duration-100;
+  }
+
+  .cn-select-content-logical:not(:where(.style-maia *)) {
+    @apply data-[side=inline-start]:slide-in-from-right-2 data-[side=inline-end]:slide-in-from-left-2;
+  }
+
+  .cn-select-label:not(:where(.style-maia *)) {
+    @apply text-muted-foreground px-2 py-1.5 text-xs;
+  }
+
+  .cn-select-item:not(:where(.style-maia *)) {
+    @apply focus:bg-accent focus:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground min-h-7 gap-2 rounded-md py-1 pr-8 pl-2 text-xs/relaxed [&_svg:not([class*='size-'])]:size-3.5 *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2;
+  }
+
+  .cn-select-item-indicator:not(:where(.style-maia *)) {
+    @apply pointer-events-none absolute right-2 flex items-center justify-center;
+  }
+
+  .cn-select-group:not(:where(.style-maia *)) {
+    @apply scroll-my-1 p-1;
+  }
+
+  .cn-select-item-text:not(:where(.style-maia *)) {
+    @apply flex flex-1 gap-2;
+  }
+
+  .cn-select-separator:not(:where(.style-maia *)) {
+    @apply bg-border/50 -mx-1 my-1 h-px;
+  }
+
+  .cn-select-scroll-up-button:not(:where(.style-maia *)) {
+    @apply bg-popover z-10 flex cursor-default items-center justify-center py-1 [&_svg:not([class*='size-'])]:size-3.5;
+  }
+
+  .cn-select-scroll-down-button:not(:where(.style-maia *)) {
+    @apply bg-popover z-10 flex cursor-default items-center justify-center py-1 [&_svg:not([class*='size-'])]:size-3.5;
+  }
+
+  /* MARK: Input Group */
+  .cn-input-group:not(:where(.style-maia *)) {
+    @apply border-input bg-input/20 dark:bg-input/30 has-[[data-slot=input-group-control]:focus-visible]:border-ring has-[[data-slot=input-group-control]:focus-visible]:ring-ring/30 has-[[data-slot][aria-invalid=true]]:ring-destructive/20 has-[[data-slot][aria-invalid=true]]:border-destructive dark:has-[[data-slot][aria-invalid=true]]:ring-destructive/40 h-7 rounded-md border transition-colors in-data-[slot=combobox-content]:focus-within:border-inherit in-data-[slot=combobox-content]:focus-within:ring-0 has-data-[align=block-end]:rounded-md has-data-[align=block-start]:rounded-md has-[[data-slot=input-group-control]:focus-visible]:ring-2 has-[[data-slot][aria-invalid=true]]:ring-2 has-[textarea]:rounded-md has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5;
+  }
+
+  .cn-input-group-addon:not(:where(.style-maia *)) {
+    @apply text-muted-foreground **:data-[slot=kbd]:bg-muted-foreground/10 h-auto gap-1 py-2 text-xs/relaxed font-medium group-data-[disabled=true]/input-group:opacity-50 **:data-[slot=kbd]:rounded-[calc(var(--radius-sm)-2px)] **:data-[slot=kbd]:px-1 **:data-[slot=kbd]:text-[0.625rem] [&>svg:not([class*='size-'])]:size-3.5;
+  }
+
+  .cn-input-group-addon-align-inline-start:not(:where(.style-maia *)) {
+    @apply pl-2 has-[>button]:ml-[-0.275rem] has-[>kbd]:ml-[-0.275rem];
+  }
+
+  .cn-input-group-addon-align-inline-end:not(:where(.style-maia *)) {
+    @apply pr-2 has-[>button]:mr-[-0.275rem] has-[>kbd]:mr-[-0.275rem];
+  }
+
+  .cn-input-group-addon-align-block-start:not(:where(.style-maia *)) {
+    @apply px-2 pt-2 group-has-[>input]/input-group:pt-2 [.border-b]:pb-2;
+  }
+
+  .cn-input-group-addon-align-block-end:not(:where(.style-maia *)) {
+    @apply px-2 pb-2 group-has-[>input]/input-group:pb-2 [.border-t]:pt-2;
+  }
+
+  .cn-input-group-button:not(:where(.style-maia *)) {
+    @apply gap-2 rounded-md text-xs/relaxed;
+  }
+
+  .cn-input-group-button-size-xs:not(:where(.style-maia *)) {
+    @apply h-5 gap-1 rounded-[calc(var(--radius-sm)-2px)] px-1 [&>svg:not([class*='size-'])]:size-3;
+  }
+
+  .cn-input-group-button-size-icon-xs:not(:where(.style-maia *)) {
+    @apply size-6 p-0 has-[>svg]:p-0;
+  }
+
+  .cn-input-group-button-size-sm:not(:where(.style-maia *)) {
+    @apply gap-1;
+  }
+
+  .cn-input-group-button-size-icon-sm:not(:where(.style-maia *)) {
+    @apply size-7 p-0 has-[>svg]:p-0;
+  }
+
+  .cn-input-group-text:not(:where(.style-maia *)) {
+    @apply text-muted-foreground gap-2 text-xs/relaxed [&_svg:not([class*='size-'])]:size-4;
+  }
+
+  .cn-input-group-input:not(:where(.style-maia *)) {
+    @apply rounded-none border-0 bg-transparent shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0 dark:bg-transparent;
+  }
+
+  .cn-input-group-textarea:not(:where(.style-maia *)) {
+    @apply rounded-none border-0 bg-transparent py-2 shadow-none ring-0 focus-visible:ring-0 aria-invalid:ring-0 dark:bg-transparent;
+  }
+
+  /* MARK: Table */
+  .cn-table-container:not(:where(.style-maia *)) {
+    @apply relative w-full overflow-x-auto;
+  }
+
+  .cn-table:not(:where(.style-maia *)) {
+    @apply w-full caption-bottom text-xs;
+  }
+
+  .cn-table-header:not(:where(.style-maia *)) {
+    @apply [&_tr]:border-b;
+  }
+
+  .cn-table-body:not(:where(.style-maia *)) {
+    @apply [&_tr:last-child]:border-0;
+  }
+
+  .cn-table-footer:not(:where(.style-maia *)) {
+    @apply bg-muted/50 border-t font-medium [&>tr]:last:border-b-0;
+  }
+
+  .cn-table-row:not(:where(.style-maia *)) {
+    @apply hover:bg-muted/50 data-[state=selected]:bg-muted border-b transition-colors;
+  }
+
+  .cn-table-head:not(:where(.style-maia *)) {
+    @apply text-foreground h-10 px-2 text-left align-middle font-medium whitespace-nowrap [&:has([role=checkbox])]:pr-0;
+  }
+
+  .cn-table-cell:not(:where(.style-maia *)) {
+    @apply p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0;
+  }
+
+  .cn-table-caption:not(:where(.style-maia *)) {
+    @apply text-muted-foreground mt-4 text-xs;
+  }
+
+  /* MARK: Drawer */
+  .cn-drawer-overlay:not(:where(.style-maia *)) {
+    @apply data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 bg-black/80;
+  }
+
+  .cn-drawer-content:not(:where(.style-maia *)) {
+    @apply before:bg-popover text-popover-foreground before:border-border relative flex h-auto flex-col bg-transparent p-2 text-xs/relaxed before:absolute before:inset-2 before:-z-10 before:rounded-xl before:border data-[vaul-drawer-direction=bottom]:inset-x-0 data-[vaul-drawer-direction=bottom]:bottom-0 data-[vaul-drawer-direction=bottom]:mt-24 data-[vaul-drawer-direction=bottom]:max-h-[80vh] data-[vaul-drawer-direction=left]:inset-y-0 data-[vaul-drawer-direction=left]:left-0 data-[vaul-drawer-direction=left]:w-3/4 data-[vaul-drawer-direction=right]:inset-y-0 data-[vaul-drawer-direction=right]:right-0 data-[vaul-drawer-direction=right]:w-3/4 data-[vaul-drawer-direction=top]:inset-x-0 data-[vaul-drawer-direction=top]:top-0 data-[vaul-drawer-direction=top]:mb-24 data-[vaul-drawer-direction=top]:max-h-[80vh] data-[vaul-drawer-direction=left]:sm:max-w-sm data-[vaul-drawer-direction=right]:sm:max-w-sm;
+  }
+
+  .cn-drawer-handle:not(:where(.style-maia *)) {
+    @apply bg-muted mx-auto mt-4 hidden h-1.5 w-[100px] shrink-0 rounded-full group-data-[vaul-drawer-direction=bottom]/drawer-content:block;
+  }
+
+  .cn-drawer-header:not(:where(.style-maia *)) {
+    @apply gap-1 p-4 group-data-[vaul-drawer-direction=bottom]/drawer-content:text-center group-data-[vaul-drawer-direction=top]/drawer-content:text-center md:text-left;
+  }
+
+  .cn-drawer-title:not(:where(.style-maia *)) {
+    @apply text-foreground text-sm font-medium;
+  }
+
+  .cn-drawer-description:not(:where(.style-maia *)) {
+    @apply text-muted-foreground text-xs/relaxed;
+  }
+
+  .cn-drawer-footer:not(:where(.style-maia *)) {
+    @apply gap-2 p-4;
+  }
+
+  /* MARK: Field */
+  .cn-field-set:not(:where(.style-maia *)) {
+    @apply gap-4 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3;
+  }
+
+  .cn-field-legend:not(:where(.style-maia *)) {
+    @apply mb-2 font-medium data-[variant=label]:text-xs/relaxed data-[variant=legend]:text-sm;
+  }
+
+  .cn-field-group:not(:where(.style-maia *)) {
+    @apply gap-4 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4;
+  }
+
+  .cn-field:not(:where(.style-maia *)) {
+    @apply data-[invalid=true]:text-destructive gap-2;
+  }
+
+  .cn-field-content:not(:where(.style-maia *)) {
+    @apply gap-0.5;
+  }
+
+  .cn-field-label:not(:where(.style-maia *)) {
+    @apply has-data-checked:bg-primary/5 dark:has-data-checked:bg-primary/10 gap-2 leading-snug group-data-[disabled=true]/field:opacity-50 has-[>[data-slot=field]]:rounded-md has-[>[data-slot=field]]:border *:data-[slot=field]:p-2;
+  }
+
+  .cn-field-title:not(:where(.style-maia *)) {
+    @apply gap-2 text-xs/relaxed font-medium group-data-[disabled=true]/field:opacity-50;
+  }
+
+  .cn-field-description:not(:where(.style-maia *)) {
+    @apply text-muted-foreground text-left text-xs/relaxed [[data-variant=legend]+&]:-mt-1.5;
+  }
+
+  .cn-field-separator:not(:where(.style-maia *)) {
+    @apply -my-2 h-5 text-xs/relaxed group-data-[variant=outline]/field-group:-mb-2;
+  }
+
+  .cn-field-separator-content:not(:where(.style-maia *)) {
+    @apply text-muted-foreground px-2;
+  }
+
+  .cn-field-error:not(:where(.style-maia *)) {
+    @apply text-destructive text-xs/relaxed;
+  }
+
+  /* MARK: Radio Group */
+  .cn-radio-group:not(:where(.style-maia *)) {
+    @apply grid gap-3;
+  }
+
+  .cn-radio-group-item:not(:where(.style-maia *)) {
+    @apply border-input dark:bg-input/30 data-checked:bg-primary data-checked:text-primary-foreground dark:data-checked:bg-primary data-checked:border-primary aria-invalid:aria-checked:border-primary aria-invalid:border-destructive focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 dark:aria-invalid:border-destructive/50 flex size-4 rounded-full focus-visible:ring-3 aria-invalid:ring-3;
+  }
+
+  .cn-radio-group-indicator:not(:where(.style-maia *)) {
+    @apply flex size-4 items-center justify-center;
+  }
+
+  .cn-radio-group-indicator-icon:not(:where(.style-maia *)) {
+    @apply bg-primary-foreground absolute top-1/2 left-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full;
+  }
+
+  /* MARK: Command */
+  .cn-command:not(:where(.style-maia *)) {
+    @apply bg-popover text-popover-foreground rounded-xl p-1;
+  }
+
+  .cn-command-dialog:not(:where(.style-maia *)) {
+    @apply rounded-xl! p-0;
+  }
+
+  .cn-command-input-wrapper:not(:where(.style-maia *)) {
+    @apply p-1 pb-0;
+  }
+
+  .cn-command-input-group:not(:where(.style-maia *)) {
+    @apply bg-input/20 dark:bg-input/30 h-8!;
+  }
+
+  .cn-command-input-icon:not(:where(.style-maia *)) {
+    @apply size-3.5 shrink-0 opacity-50;
+  }
+
+  .cn-command-input:not(:where(.style-maia *)) {
+    @apply w-full text-xs/relaxed;
+  }
+
+  .cn-command-list:not(:where(.style-maia *)) {
+    @apply no-scrollbar max-h-72 scroll-py-1 outline-none;
+  }
+
+  .cn-command-empty:not(:where(.style-maia *)) {
+    @apply py-6 text-center text-xs/relaxed;
+  }
+
+  .cn-command-group:not(:where(.style-maia *)) {
+    @apply text-foreground **:[[cmdk-group-heading]]:text-muted-foreground overflow-hidden p-1 **:[[cmdk-group-heading]]:px-2.5 **:[[cmdk-group-heading]]:py-1.5 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium;
+  }
+
+  .cn-command-separator:not(:where(.style-maia *)) {
+    @apply bg-border/50 -mx-1 my-1 h-px;
+  }
+
+  .cn-command-item:not(:where(.style-maia *)) {
+    @apply data-selected:bg-muted data-selected:text-foreground data-selected:*:[svg]:text-foreground relative flex min-h-7 cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-xs/relaxed outline-hidden select-none in-data-[slot=dialog-content]:rounded-md [&_svg:not([class*='size-'])]:size-3.5;
+  }
+
+  .cn-command-shortcut:not(:where(.style-maia *)) {
+    @apply text-muted-foreground group-data-selected/command-item:text-foreground ml-auto text-[0.625rem] tracking-widest;
+  }
+
+  /* MARK: Dialog */
+  .cn-dialog-overlay:not(:where(.style-maia *)) {
+    @apply data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 bg-black/80 duration-100;
+  }
+
+  .cn-dialog-content:not(:where(.style-maia *)) {
+    @apply bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 ring-foreground/10 grid max-w-[calc(100%-2rem)] gap-4 rounded-xl p-4 text-xs/relaxed ring-1 duration-100 sm:max-w-sm;
+  }
+
+  .cn-dialog-close:not(:where(.style-maia *)) {
+    @apply absolute top-2 right-2;
+  }
+
+  .cn-dialog-header:not(:where(.style-maia *)) {
+    @apply gap-1;
+  }
+
+  .cn-dialog-footer:not(:where(.style-maia *)) {
+    @apply gap-2;
+  }
+
+  .cn-dialog-title:not(:where(.style-maia *)) {
+    @apply text-sm font-medium;
+  }
+
+  .cn-dialog-description:not(:where(.style-maia *)) {
+    @apply text-muted-foreground *:[a]:hover:text-foreground text-xs/relaxed *:[a]:underline *:[a]:underline-offset-3;
+  }
+
+  /* MARK: Alert Dialog */
+  .cn-alert-dialog-overlay:not(:where(.style-maia *)) {
+    @apply data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 bg-black/80 duration-100;
+  }
+
+  .cn-alert-dialog-content:not(:where(.style-maia *)) {
+    @apply bg-popover text-popover-foreground data-open:animate-in data-closed:animate-out data-closed:fade-out-0 data-open:fade-in-0 data-closed:zoom-out-95 data-open:zoom-in-95 ring-foreground/10 max-w-[calc(100%-2rem)] gap-4 rounded-xl p-4 text-xs/relaxed ring-1 duration-100 sm:max-w-sm;
+  }
+
+  .cn-alert-dialog-header:not(:where(.style-maia *)) {
+    @apply gap-1;
+  }
+
+  .cn-alert-dialog-footer:not(:where(.style-maia *)) {
+    @apply gap-2;
+  }
+
+  .cn-alert-dialog-title:not(:where(.style-maia *)) {
+    @apply text-sm font-medium;
+  }
+
+  .cn-alert-dialog-description:not(:where(.style-maia *)) {
+    @apply text-muted-foreground text-xs/relaxed *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground;
+  }
+
+  /* MARK: Item */
+  .cn-item-group:not(:where(.style-maia *)) {
+    @apply gap-2;
+  }
+
+  .cn-item:not(:where(.style-maia *)) {
+    @apply gap-3 rounded-md p-3 text-xs/relaxed;
+  }
+
+  .cn-item-variant-default:not(:where(.style-maia *)) {
+    @apply bg-transparent;
+  }
+
+  .cn-item-variant-outline:not(:where(.style-maia *)) {
+    @apply border border-border bg-background;
+  }
+
+  .cn-item-variant-muted:not(:where(.style-maia *)) {
+    @apply bg-muted/50;
+  }
+
+  .cn-item-size-sm:not(:where(.style-maia *)) {
+    @apply gap-2 p-2;
+  }
+
+  .cn-item-size-xs:not(:where(.style-maia *)) {
+    @apply gap-2 px-2 py-1.5;
+  }
+
+  .cn-item-media-variant-icon:not(:where(.style-maia *)) {
+    @apply size-7 rounded-md bg-muted text-muted-foreground [&_svg:not([class*='size-'])]:size-3.5;
+  }
+
+  .cn-item-media-variant-image:not(:where(.style-maia *)) {
+    @apply size-10 overflow-hidden rounded-md [&>img]:size-full [&>img]:object-cover;
+  }
+
+  .cn-item-content:not(:where(.style-maia *)) {
+    @apply min-w-0 gap-0.5;
+  }
+
+  .cn-item-title:not(:where(.style-maia *)) {
+    @apply gap-2 font-medium text-foreground;
+  }
+
+  .cn-item-description:not(:where(.style-maia *)) {
+    @apply text-muted-foreground text-xs/relaxed;
+  }
+
+  .cn-item-actions:not(:where(.style-maia *)) {
+    @apply gap-1;
+  }
+
+  /* MARK: Composer */
+  /* Mira draws the new-chat composer with utilities at its call site; maia.css reshapes it. */
+  .cn-composer:not(:where(.style-maia *)) {
+    @apply transition-colors;
+  }
+
+  /* The composer's reasoning level button is the Button primitive (ghost, sm); this rule, later than the
+     button's own, keeps its old Mira shape: 36px tall, or the 24px bordered pill when compact, and the hover
+     tint of the other composer chips. A disabled or pinned tier gets no hover. */
+  .cn-reasoning-trigger:not(:where(.style-maia *)) {
+    @apply h-9 gap-1.5 px-2 transition-colors hover:bg-hover aria-disabled:hover:bg-transparent data-[size=compact]:h-6 data-[size=compact]:gap-1 data-[size=compact]:border-input data-[size=compact]:px-1.5;
+  }
+
+  /* MARK: Activity square */
+  /* Heatmap squares and legend: squares, not dots, with a small fixed corner. maia.css softens them. */
+  .cn-activity-square:not(:where(.style-maia *)) {
+    @apply rounded-xs;
+  }
+
+  /* MARK: Label */
+  .cn-label:not(:where(.style-maia *)) {
+    @apply gap-2 text-xs/relaxed leading-none font-medium group-data-[disabled=true]:opacity-50 peer-disabled:opacity-50;
+  }
+}
+
+.style-mira .personal-rail-scroll {
+  scrollbar-color: var(--sidebar-border) transparent;
+  scrollbar-width: thin;
+}
+
+.style-mira .personal-rail-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+
+.style-mira .personal-rail-scroll::-webkit-scrollbar-thumb {
+  background: var(--sidebar-border);
+  border-radius: 999px;
+}
+
+/* MARK: Chat search — the warning badge's amber as a text highlight. The CSS
+ * Custom Highlight API paints it (components/chat/chat-search-highlight.ts)
+ * without touching the message DOM; the active match is solid amber with dark
+ * text, readable in both themes. */
+::highlight(chat-search-match) {
+  @apply bg-amber-400/35;
+}
+
+::highlight(chat-search-active) {
+  @apply bg-amber-400 text-neutral-950;
+}

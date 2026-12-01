@@ -1,0 +1,5 @@
+[test]
+# Restrict bun test to src/ so Playwright e2e specs (ui/e2e/*.spec.ts) are not
+# picked up as unit tests. Playwright specs are run via `bunx playwright test`.
+root = "src"
+preload = ["./src/test-setup.ts"]

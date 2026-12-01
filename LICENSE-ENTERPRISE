@@ -1,0 +1,45 @@
+Awesomic Enterprise License
+
+Copyright (c) 2026 Awesomic Inc.
+
+Scope
+
+This license covers Awesomic enterprise code only: files that state they are
+covered by the Awesomic Enterprise License (the "Enterprise Software").
+Awesomic distributes the Enterprise Software separately, for the `ee`
+directories of Awesomic (for example `ui/src/ee/` and `worker-engine/src/ee/`).
+
+Everything in this repository, including the placeholder files in its `ee`
+directories that the open-source edition builds and runs with, is licensed
+under the MIT License in LICENSE. Third-party components keep the license of
+their owners.
+
+Terms
+
+The Enterprise Software may only be used in production if you (and any entity
+that you represent) have agreed to, and are in compliance with, the Awesomic
+Terms of Service or another written agreement governing the use of the
+Enterprise Software, as agreed by you and Awesomic Inc., and otherwise have a
+valid Awesomic Enterprise subscription for the correct number of users. To get
+one, see https://www.awesomic.com/pricing.
+
+Subject to the foregoing, you may copy and modify the Enterprise Software for
+development and testing purposes only, and you may not use it in production.
+You agree that Awesomic Inc. and its licensors (as applicable) retain all
+right, title and interest in and to all such modifications.
+
+You are not granted any other rights beyond what is expressly stated herein.
+Subject to the foregoing, it is forbidden to copy, merge, publish, distribute,
+sublicense, and/or sell the Enterprise Software.
+
+For all third-party components incorporated into the Enterprise Software, those
+components are licensed under the original license provided by the owner of
+the applicable component.
+
+THE ENTERPRISE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO
+EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES
+OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF OR IN CONNECTION WITH THE ENTERPRISE SOFTWARE OR THE USE
+OR OTHER DEALINGS IN THE ENTERPRISE SOFTWARE.

@@ -1,0 +1,30 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "bundler",
+    "noUncheckedIndexedAccess": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "noFallthroughCasesInSwitch": true,
+    "noImplicitOverride": true,
+    "jsx": "react-jsx",
+    "lib": ["ESNext", "DOM"],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "scripts/its-files.ts",
+    "scripts/planner-eval.ts",
+    "scripts/__tests__/planner-eval.test.ts",
+    "scripts/its-files/**/*.ts",
+    "scripts/verify-its-files-smoke-handoff.ts",
+    "scripts/__tests__/its-files/**/*.ts"
+  ],
+  "exclude": ["node_modules", "src/imports/__fixtures__/**"]
+}

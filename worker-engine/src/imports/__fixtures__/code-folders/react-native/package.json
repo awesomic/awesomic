@@ -1,0 +1,4 @@
+{
+  "name": "rn-app",
+  "dependencies": { "react": "18.2.0", "react-native": "0.74.0", "expo": "~52.0.0" }
+}

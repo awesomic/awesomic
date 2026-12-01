@@ -1,0 +1,131 @@
+.style-mira .cn-card.new-task-glass-card {
+  --tw-ring-shadow: 0 0 #0000;
+
+  background: rgb(255 255 255 / 55%);
+  border: 1px solid rgb(255 255 255 / 70%);
+  border-radius: 1rem;
+  -webkit-backdrop-filter: blur(24px) saturate(1.2);
+  backdrop-filter: blur(24px) saturate(1.2);
+  position: relative;
+  transform: perspective(1100px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg))
+    translateZ(var(--tilt-z, 0px));
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms ease-out,
+    background-color 200ms ease-out;
+}
+
+.style-mira .cn-card.new-task-glass-card:not(:hover) {
+  transition-duration: 520ms, 320ms, 200ms;
+}
+
+.new-task-title-sheen {
+  animation: new-task-title-sheen 6s ease-in-out 1.5s infinite;
+}
+
+@keyframes new-task-title-sheen {
+  0%,
+  55% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: 0% 0;
+  }
+}
+
+.new-task-tilt-surface {
+  transform: perspective(1400px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg))
+    translateZ(var(--tilt-z, 0px));
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.new-task-tilt-surface:not(:hover) {
+  transition-duration: 560ms;
+}
+
+@media (max-width: 767px), (max-height: 500px) and (max-width: 1024px) {
+  .new-task-tilt-surface {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .style-mira .cn-card.new-task-glass-card,
+  .new-task-tilt-surface {
+    transform: none;
+    transition: none;
+  }
+
+  .new-task-title-sheen {
+    animation: none;
+  }
+}
+
+.style-mira .cn-card.new-task-glass-card:hover,
+.style-mira .cn-card.new-task-glass-card:focus-within {
+  background: rgb(255 255 255 / 77%);
+  z-index: 2;
+}
+
+.style-mira .cn-card.new-task-glass-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 1px;
+  border-radius: inherit;
+  background: radial-gradient(
+    260px circle at var(--pointer-x, 50%) var(--pointer-y, -40%),
+    rgb(255 255 255 / 100%),
+    rgb(255 255 255 / 35%) 45%,
+    transparent 72%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 260ms ease-out;
+}
+
+.style-mira .cn-card.new-task-glass-card:hover::after {
+  opacity: 1;
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .style-mira .cn-card.new-task-glass-card,
+  .style-mira .cn-card.new-task-glass-card:hover,
+  .style-mira .cn-card.new-task-glass-card:focus-within {
+    background: rgb(255 255 255 / 92%);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .style-mira .cn-card.new-task-glass-card,
+  .style-mira .cn-card.new-task-glass-card:hover,
+  .style-mira .cn-card.new-task-glass-card:focus-within {
+    background: rgb(255 255 255 / 95%);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .style-mira .cn-card.new-task-glass-card,
+  .style-mira .cn-card.new-task-glass-card:hover,
+  .style-mira .cn-card.new-task-glass-card:focus-within {
+    background: rgb(255 255 255);
+    border-color: rgb(20 27 22 / 30%);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .style-mira .cn-card.new-task-glass-card::after {
+    display: none;
+  }
+}

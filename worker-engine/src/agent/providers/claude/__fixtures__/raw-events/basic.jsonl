@@ -1,0 +1,4 @@
+{"type":"system","subtype":"init","session_id":"claude-session-1","tools":["Read"],"mcp_servers":[],"model":"claude-haiku-4-5"}
+{"type":"assistant","message":{"content":[{"type":"thinking","thinking":"Checking files."},{"type":"text","text":"I will write the page."},{"type":"tool_use","id":"toolu_1","name":"Write","input":{"file_path":"index.html","content":"OK"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"wrote index.html","is_error":false}]}}
+{"type":"result","subtype":"success","total_cost_usd":0.001}

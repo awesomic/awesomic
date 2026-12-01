@@ -1,0 +1,7 @@
+python-pptx==1.0.2
+# Pillow 13.0.0 contains the latest image-decoder security fixes. This sidecar
+# only receives base64 PNGs already screened by the worker, but we still keep
+# the transitive decoder surface on the scanner-approved release.
+Pillow==13.0.0
+fastapi==0.115.6
+uvicorn[standard]==0.34.0

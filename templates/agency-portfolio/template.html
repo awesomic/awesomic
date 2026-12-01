@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{brand_name}} — Selected work</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>body { font-family: ui-serif, Georgia, "Times New Roman", serif; }</style>
+  </head>
+  <body class="bg-stone-50 text-stone-900">
+    <header class="border-b border-stone-200">
+      <div class="mx-auto max-w-6xl px-6 h-16 flex items-center justify-between">
+        <span class="text-lg tracking-tight">{{brand_name}}</span>
+        <nav class="flex gap-8 text-sm">
+          <a href="#work" class="hover:underline">Work</a>
+          <a href="#services" class="hover:underline">Services</a>
+          <a href="#about" class="hover:underline">About</a>
+          <a href="#contact" class="hover:underline">Get in touch ↗</a>
+        </nav>
+      </div>
+    </header>
+
+    <section class="mx-auto max-w-5xl px-6 pt-24 pb-20">
+      <h1 class="text-5xl md:text-7xl tracking-tight leading-[1.05]">{{headline}}</h1>
+      <p class="mt-6 text-lg text-stone-600 max-w-2xl">{{positioning_statement}}</p>
+    </section>
+
+    <section id="work" class="mx-auto max-w-6xl px-6 pb-24">
+      <div class="text-sm uppercase tracking-widest text-stone-500 mb-8">Selected work</div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-16">
+        <a href="#" class="group block">
+          <div class="aspect-[4/5] bg-stone-200 mb-4 overflow-hidden">
+            <div class="w-full h-full bg-gradient-to-br from-stone-300 to-stone-200"></div>
+          </div>
+          <div class="text-xs text-stone-500 uppercase tracking-widest">Branding · 2025</div>
+          <div class="mt-1 text-2xl tracking-tight group-hover:underline">Northwind Identity System</div>
+          <div class="text-stone-600 text-sm mt-1">A type-led rebrand for a 30-year-old logistics company.</div>
+        </a>
+        <a href="#" class="group block md:mt-16">
+          <div class="aspect-[4/5] bg-stone-200 mb-4 overflow-hidden">
+            <div class="w-full h-full bg-gradient-to-br from-rose-100 to-amber-100"></div>
+          </div>
+          <div class="text-xs text-stone-500 uppercase tracking-widest">Web · 2025</div>
+          <div class="mt-1 text-2xl tracking-tight group-hover:underline">Cedar Magazine</div>
+          <div class="text-stone-600 text-sm mt-1">Independent print magazine's editorial site.</div>
+        </a>
+        <a href="#" class="group block">
+          <div class="aspect-[4/5] bg-stone-200 mb-4 overflow-hidden">
+            <div class="w-full h-full bg-gradient-to-br from-emerald-100 to-stone-200"></div>
+          </div>
+          <div class="text-xs text-stone-500 uppercase tracking-widest">Branding · 2024</div>
+          <div class="mt-1 text-2xl tracking-tight group-hover:underline">Klint &amp; Co</div>
+          <div class="text-stone-600 text-sm mt-1">Visual identity for an architecture studio.</div>
+        </a>
+        <a href="#" class="group block md:mt-16">
+          <div class="aspect-[4/5] bg-stone-200 mb-4 overflow-hidden">
+            <div class="w-full h-full bg-gradient-to-br from-indigo-100 to-stone-300"></div>
+          </div>
+          <div class="text-xs text-stone-500 uppercase tracking-widest">Web · 2024</div>
+          <div class="mt-1 text-2xl tracking-tight group-hover:underline">Albo Studio Site</div>
+          <div class="text-stone-600 text-sm mt-1">Portfolio site for a 2-person illustration studio.</div>
+        </a>
+      </div>
+    </section>
+
+    <section id="services" class="bg-stone-100 py-20">
+      <div class="mx-auto max-w-6xl px-6">
+        <div class="text-sm uppercase tracking-widest text-stone-500 mb-8">Services</div>
+        <ul class="divide-y divide-stone-200">
+          <li class="py-6 grid md:grid-cols-3 gap-4"><span class="text-2xl tracking-tight md:col-span-1">Brand identity</span><span class="text-stone-600 md:col-span-2">Naming, marks, type systems, guidelines, rollout assets.</span></li>
+          <li class="py-6 grid md:grid-cols-3 gap-4"><span class="text-2xl tracking-tight md:col-span-1">Web design &amp; build</span><span class="text-stone-600 md:col-span-2">Editorial sites, e-commerce, portfolios, with development partners we trust.</span></li>
+          <li class="py-6 grid md:grid-cols-3 gap-4"><span class="text-2xl tracking-tight md:col-span-1">Art direction</span><span class="text-stone-600 md:col-span-2">Photography, illustration commissions, campaign systems.</span></li>
+          <li class="py-6 grid md:grid-cols-3 gap-4"><span class="text-2xl tracking-tight md:col-span-1">Editorial design</span><span class="text-stone-600 md:col-span-2">Magazines, books, reports — print and digital.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="mx-auto max-w-5xl px-6 py-20">
+      <div class="text-sm uppercase tracking-widest text-stone-500 mb-8">In good company</div>
+      <div class="grid grid-cols-3 md:grid-cols-6 gap-x-10 gap-y-6 items-center text-stone-400 text-xs">
+        <div>NORTHWIND</div><div>CEDAR</div><div>KLINT&amp;CO</div><div>ALBO</div><div>RANGE</div><div>PRESS &amp; CO</div>
+      </div>
+    </section>
+
+    <section id="contact" class="bg-stone-900 text-stone-100 py-24">
+      <div class="mx-auto max-w-3xl px-6 text-center">
+        <h2 class="text-4xl md:text-5xl tracking-tight">Have a project?<br /><span class="text-stone-400">Let's talk.</span></h2>
+        <a href="mailto:hello@example.com" class="inline-block mt-8 text-lg underline underline-offset-4">{{contact_email}}</a>
+      </div>
+    </section>
+
+    <footer class="border-t border-stone-200 py-8 text-sm text-stone-500">
+      <div class="mx-auto max-w-6xl px-6 flex flex-col md:flex-row gap-3 items-start md:items-center justify-between">
+        <span>© {{current_year}} {{brand_name}}</span>
+        <span>{{address_line}}</span>
+        <span class="space-x-6"><a href="#" class="hover:text-stone-900">Instagram</a><a href="#" class="hover:text-stone-900">Are.na</a><a href="#" class="hover:text-stone-900">LinkedIn</a></span>
+      </div>
+    </footer>
+  </body>
+</html>

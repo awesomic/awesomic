@@ -1,0 +1,62 @@
+{
+  "name": "somic",
+  "private": true,
+  "workspaces": [
+    "worker-engine",
+    "ui"
+  ],
+  "scripts": {
+    "dev": "./scripts/dev.sh",
+    "dev:infra": "bash scripts/dev-infra.sh",
+    "dev:seed": "set -a && source worker-engine/.env && set +a && bun run --cwd worker-engine db:seed:local",
+    "dev:seed:stuck-tasks": "set -a && source worker-engine/.env && set +a && bun run --cwd worker-engine db:seed:stuck-tasks",
+    "dev:infra:seed": "bun run dev:infra && bun run dev:seed",
+    "test": "bun test --cwd worker-engine",
+    "test:all": "bun test --cwd worker-engine",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "typecheck": "bun run --filter '*' typecheck",
+    "build:ui": "bun run --cwd ui build",
+    "prepare": "lefthook install --force",
+    "knip": "knip"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.322",
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "hono": "4.13.16"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.4.10",
+    "knip": "^6.45.1",
+    "lefthook": "^2.1.5"
+  },
+  "overrides": {
+    "minimatch": "11.0.4",
+    "glob": "14.0.3",
+    "dompurify": "3.4.17",
+    "@radix-ui/react-dialog": "1.1.20",
+    "@radix-ui/react-compose-refs": "1.1.3",
+    "@radix-ui/react-id": "1.1.2",
+    "@radix-ui/react-primitive": "2.1.7",
+    "@hono/node-server": "2.1.6",
+    "body-parser": "2.4.0",
+    "nanoid": "3.3.18",
+    "postcss": "8.5.23",
+    "@anthropic-ai/sdk": "^0.105.0",
+    "ip-address": "10.7.4",
+    "fast-uri": "3.1.9",
+    "hono": "4.13.16",
+    "brace-expansion": "5.0.12",
+    "undici": "7.30.1",
+    "qs": "6.16.1",
+    "browserslist": "4.28.7",
+    "@babel/core": "^7.29.6",
+    "esbuild": "^0.28.1",
+    "vite": "7.3.7",
+    "react-router": "7.18.0",
+    "uuid": "11.1.1",
+    "smol-toml": "1.9.0",
+    "zod": "4.6.6"
+  }
+}

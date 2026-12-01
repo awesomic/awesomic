@@ -1,0 +1,35 @@
+# dependencies (bun install)
+node_modules
+
+# output
+out
+dist
+*.tgz
+
+# code coverage
+coverage
+*.lcov
+
+# logs
+logs
+_.log
+report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
+
+# dotenv environment variable files
+# `.env*` also covers ad-hoc backups (.env.backup, .env.bak-<date>) that bare
+# `.env` left committable. .env.test is tracked on purpose with synthetic values.
+.env*
+!.env.example
+!.env.super.example
+!.env.test
+
+# caches
+.eslintcache
+.cache
+*.tsbuildinfo
+
+# IntelliJ based IDEs
+.idea
+
+# Finder (MacOS) folder config
+.DS_Store

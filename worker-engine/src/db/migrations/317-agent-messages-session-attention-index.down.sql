@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS agent_messages_session_attention_idx;

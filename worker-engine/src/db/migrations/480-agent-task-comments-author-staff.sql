@@ -1,0 +1,3 @@
+
+ALTER TABLE agent_task_comments
+  ADD COLUMN IF NOT EXISTS author_staff BOOLEAN NOT NULL DEFAULT FALSE;

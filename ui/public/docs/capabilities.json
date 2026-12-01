@@ -1,0 +1,753 @@
+{
+  "schema_version": 1,
+  "publication_state": "provisional",
+  "registry_version": "sha256:a8b281a1b313cdf15c8123f0c85e7fb49d0d0af51f9d73f1efb788feac317937",
+  "capabilities": [
+    {
+      "id": "what-is-studio",
+      "title": "What is Awesomic?",
+      "summary": "Awesomic is a project-based AI workspace where you describe what you need in a prompt box, work with an agent in chat, review generated files and previews, and iterate with follow-up messages. Outputs depend on the request.",
+      "product_status": "shipped",
+      "availability": {
+        "kind": "all"
+      },
+      "publication_state": "reserved",
+      "public_url": "/docs/capabilities/what-is-studio",
+      "audiences": ["developers", "marketing-managers"],
+      "tags": ["getting-started", "overview"],
+      "prerequisites": ["Sign in and have access to an editable Studio project."],
+      "user_flow": [
+        "Describe the outcome in the general Studio prompt box.",
+        "Start the task and follow progress in chat.",
+        "Review generated files or previews when the task produces them.",
+        "Continue with follow-up messages."
+      ],
+      "states": [
+        {
+          "name": "ready",
+          "description": "An editable project and the general prompt box are available."
+        },
+        {
+          "name": "blocked",
+          "description": "Account, project, input, usage access, or permission requirements can block work."
+        },
+        {
+          "name": "error",
+          "description": "Task or chat errors are reported without promising a particular output."
+        }
+      ],
+      "relationships": [
+        {
+          "type": "related",
+          "capability_id": "first-generation"
+        }
+      ],
+      "evidence_status": "repo_verified"
+    },
+    {
+      "id": "first-generation",
+      "title": "Start your first generation",
+      "summary": "Carry or enter a brief in the signed-in prompt box, confirm an editable project and model, then press Send. Studio opens the task chat after the task starts and reports progress, files, previews, and errors as they arrive.",
+      "product_status": "shipped",
+      "availability": {
+        "kind": "all"
+      },
+      "publication_state": "reserved",
+      "public_url": "/docs/capabilities/first-generation",
+      "audiences": ["developers", "marketing-managers"],
+      "tags": ["generation", "getting-started"],
+      "prerequisites": ["Sign in to Studio.", "Have an editable Studio project.", "Let uploads and imports finish before sending."],
+      "user_flow": [
+        "Enter a brief, or open a shared prompt link that carries its text into the signed-in prompt box.",
+        "Confirm an editable project and model while keeping the prompt editable during project loading.",
+        "Press Send to create the task and start the agent.",
+        "Follow queued, starting, and running activity in chat.",
+        "Review generated files and continue with follow-up messages."
+      ],
+      "states": [
+        {
+          "name": "loading",
+          "description": "Projects, task history, uploads, or imports may still be loading."
+        },
+        {
+          "name": "empty",
+          "description": "No editable project shows No projects; a task chat that finishes loading without messages stays blank."
+        },
+        {
+          "name": "blocked",
+          "description": "An empty brief, missing editable project, busy submission, or unfinished upload or voice input keeps Send unavailable; an unfinished import stops Send with a notice."
+        },
+        {
+          "name": "error",
+          "description": "Task-start and task-chat errors are shown after an attempt; temporary connection notices are separate."
+        },
+        {
+          "name": "ready",
+          "description": "A non-empty brief, editable project, settled inputs, and idle submission enable Send."
+        }
+      ],
+      "relationships": [
+        {
+          "type": "related",
+          "capability_id": "what-is-studio"
+        }
+      ],
+      "evidence_status": "repo_verified"
+    },
+    {
+      "id": "how-the-agent-works",
+      "title": "How the agent works",
+      "summary": "Each request becomes a task with a chat history. The agent chooses from the capabilities available on that turn, may hand work to focused specialists, and records progress and tool results in the same task.",
+      "product_status": "shipped",
+      "availability": {
+        "kind": "all"
+      },
+      "publication_state": "reserved",
+      "public_url": "/docs/capabilities/how-the-agent-works",
+      "audiences": ["developers", "marketing-managers"],
+      "tags": ["agents", "concepts"],
+      "prerequisites": ["Start or open a Studio task."],
+      "user_flow": [
+        "Send a clear outcome in the task chat.",
+        "Follow progress, questions, and visible plan updates.",
+        "Review generated files and respond in the same chat.",
+        "Continue until the result matches the requested outcome."
+      ],
+      "states": [
+        {
+          "name": "loading",
+          "description": "The task may be queued or preparing its workspace."
+        },
+        {
+          "name": "ready",
+          "description": "The task chat accepts a new message or follow-up."
+        },
+        {
+          "name": "error",
+          "description": "A turn error is shown without deleting the task history."
+        }
+      ],
+      "relationships": [
+        {
+          "type": "inherits",
+          "capability_id": "what-is-studio"
+        }
+      ],
+      "evidence_status": "repo_verified"
+    },
+    {
+      "id": "brand-context",
+      "title": "Add brand context",
+      "summary": "Give Studio the visual rules, references, assets, and copy constraints that should remain consistent across generated work.",
+      "product_status": "shipped",
+      "availability": {
+        "kind": "all"
+      },
+      "publication_state": "reserved",
+      "public_url": "/docs/capabilities/brand-context",
+      "audiences": ["developers", "marketing-managers"],
+      "tags": ["brand", "inputs"],
+      "prerequisites": ["Have usable brand guidance, references, or assets."],
+      "user_flow": [
+        "Attach or describe the brand source of truth.",
+        "Name the parts that must remain unchanged.",
+        "Explain the target audience and desired tone.",
+        "Review the result and correct any mismatch in the task chat."
+      ],
+      "states": [
+        {
+          "name": "ready",
+          "description": "The task includes enough brand context to guide the work."
+        },
+        {
+          "name": "blocked",
+          "description": "Brand facts that are missing, unclear, or in conflict may need clarification in chat."
+        },
+        {
+          "name": "error",
+          "description": "When you start a new task, Studio says how many attached imports failed and skips them before the run starts; if every attached import fails, the run does not start."
+        }
+      ],
+      "relationships": [
+        {
+          "type": "related",
+          "capability_id": "writing-effective-briefs"
+        }
+      ],
+      "evidence_status": "repo_verified"
+    },
+    {
+      "id": "create-landing-page",
+      "title": "Create a landing page",
+      "summary": "Open New task, choose the Landing page suggestion or write your own brief, confirm the project and model, and press Send. Review the task chat and generated outputs, then iterate with follow-up messages. HTML is not guaranteed.",
+      "product_status": "shipped",
+      "availability": {
+        "kind": "all"
+      },
+      "publication_state": "reserved",
+      "public_url": "/docs/capabilities/create-landing-page",
+      "audiences": ["developers", "marketing-managers"],
+      "tags": ["generation", "landing-pages"],
+      "prerequisites": ["Sign in, select an editable project, enter a non-empty brief, and let uploads and imports finish."],
+      "user_flow": [
+        "Open New task.",
+        "Choose the Landing page suggestion or enter a custom brief.",
+        "Confirm the editable project and model.",
+        "Press Send; choosing the suggestion only fills the prompt box and does not submit.",
+        "Review outputs and iterate in chat.",
+        "If the task produces HTML, use the available preview or publishing controls."
+      ],
+      "states": [
+        {
+          "name": "ready",
+          "description": "The filled or custom brief is ready for the normal Send flow."
+        },
+        {
+          "name": "blocked",
+          "description": "Before Send, an empty prompt, missing editable project, busy submission, or unfinished input keeps Send unavailable."
+        },
+        {
+          "name": "error",
+          "description": "After Send, Studio shows task-start and task-chat errors. Temporary connection notices are separate and do not mean the task failed."
+        }
+      ],
+      "relationships": [
+        {
+          "type": "inherits",
+          "capability_id": "first-generation"
+        }
+      ],
+      "evidence_status": "repo_verified"
+    },
+    {
+      "id": "create-presentation-deck",
+      "title": "Create a presentation deck",
+      "summary": "Ask Studio for a presentation with an audience, purpose, structure, and visual direction, then review the generated deck and request revisions.",
+      "product_status": "shipped",
+      "availability": {
+        "kind": "all"
+      },
+      "publication_state": "reserved",
+      "public_url": "/docs/capabilities/create-presentation-deck",
+      "audiences": ["developers", "marketing-managers"],
+      "tags": ["create", "presentations"],
+      "prerequisites": ["Have an editable project and a clear presentation goal."],
+      "user_flow": [
+        "Describe the audience, decision, desired length, and source material.",
+        "Send the task and follow progress in chat.",
+        "Review the generated slides and download PowerPoint from the preview when needed.",
+        "Request focused revisions in the same task."
+      ],
+      "states": [
+        {
+          "name": "loading",
+          "description": "Slides and previews may appear as the task progresses."
+        },
+        {
+          "name": "ready",
+          "description": "The generated deck is available for review and follow-up."
+        },
+        {
+          "name": "error",
+          "description": "Generation or export errors are shown with the affected step."
+        }
+      ],
+      "relationships": [
+        {
+          "type": "inherits",
+          "capability_id": "first-generation"
+        }
+      ],
+      "evidence_status": "repo_verified"
+    },
+    {
+      "id": "create-web-app",
+      "title": "Create a web app",
+      "summary": "Describe the users, workflows, data boundaries, and desired interface so Studio can create and validate a working web application in the project.",
+      "product_status": "shipped",
+      "availability": {
+        "kind": "all"
+      },
+      "publication_state": "reserved",
+      "public_url": "/docs/capabilities/create-web-app",
+      "audiences": ["developers", "marketing-managers"],
+      "tags": ["create", "web-apps"],
+      "prerequisites": ["Have an editable project and a bounded application goal."],
+      "user_flow": [
+        "Describe the user, primary workflow, required states, and constraints.",
+        "Include reference material and existing code when relevant.",
+        "Send the task and review the running result and files.",
+        "Ask for corrections with the failing workflow and expected behavior."
+      ],
+      "states": [
+        {
+          "name": "loading",
+          "description": "Dependencies, files, or a preview may still be preparing."
+        },
+        {
+          "name": "ready",
+          "description": "The generated application can be reviewed in its available preview."
+        },
+        {
+          "name": "error",
+          "description": "Build, test, or preview failures are reported in the task."
+        }
+      ],
+      "relationships": [
+        {
+          "type": "inherits",
+          "capability_id": "first-generation"
+        }
+      ],
+      "evidence_status": "repo_verified"
+    },
+    {
+      "id": "create-video",
+      "title": "Create a video",
+      "summary": "Ask Studio for a video with a goal, format, duration range, assets, and visual direction, then review the generated result and request changes.",
+      "product_status": "shipped",
+      "availability": {
+        "kind": "all"
+      },
+      "publication_state": "reserved",
+      "public_url": "/docs/capabilities/create-video",
+      "audiences": ["developers", "marketing-managers"],
+      "tags": ["create", "video"],
+      "prerequisites": ["Have an editable project and the rights to use supplied media."],
+      "user_flow": [
+        "Describe the audience, message, format, and source assets.",
+        "Send the task and follow progress.",
+        "Review the available video output and supporting files.",
+        "Request a focused revision with the exact scene or timing issue."
+      ],
+      "states": [
+        {
+          "name": "loading",
+          "description": "A video job stays in progress inside the running task until it completes or fails."
+        },
+        {
+          "name": "ready",
+          "description": "A completed output is available for review."
+        },
+        {
+          "name": "error",
+          "description": "Failed, cancelled, or expired generation is reported as an error."
+        }
+      ],
+      "relationships": [
+        {
+          "type": "inherits",
+          "capability_id": "first-generation"
+        }
+      ],
+      "evidence_status": "repo_verified"
+    },
+    {
+      "id": "publish-sites",
+      "title": "Publish a Studio site",
+      "summary": "Studio may publish a generated main-page HTML file, such as index.html or another HTML file at the top level of project files, to the Studio-provided managed free site after the file is saved to the project. You can also publish a complete framework output folder such as `out`, `dist`, or `build`, or publish and republish selected HTML from an HTML preview or project Settings.",
+      "product_status": "shipped",
+      "availability": {
+        "kind": "all"
+      },
+      "publication_state": "reserved",
+      "public_url": "/docs/capabilities/publish-sites",
+      "audiences": ["developers", "marketing-managers"],
+      "tags": ["publishing", "sites"],
+      "prerequisites": [
+        "Have edit access to the project.",
+        "Have a generated main-page HTML file, such as index.html or another HTML file at the top level of project files, saved to the project for automatic publishing to the Studio-provided managed free site, or select an HTML file manually."
+      ],
+      "user_flow": [
+        "After a generated main-page HTML file is saved to the project, open Settings, choose Publishing, and read the Live link state to see whether Studio published it to the Studio-provided managed free site.",
+        "For manual publishing, open Publish preview from HTML or open project Settings and select Publishing.",
+        "For a framework build, ask the Studio agent to publish its output folder as the publish root.",
+        "Choose the website, HTML source, existing or new page, and path when required.",
+        "Publish or republish and use the returned live URL after success."
+      ],
+      "states": [
+        {
+          "name": "loading",
+          "description": "Websites, publishable HTML files, or pages may be loading."
+        },
+        {
+          "name": "empty",
+          "description": "No attached website or no publishable HTML has a distinct empty state."
+        },
+        {
+          "name": "blocked",
+          "description": "Missing edit access or target selection blocks the relevant action."
+        },
+        {
+          "name": "error",
+          "description": "If Studio cannot load the website list, use Retry. For file, page, or publishing failures, follow the error message shown by Studio."
+        },
+        {
+          "name": "reserved",
+          "description": "A displayed free link can be reserved or preview-only and is not proof that it is live."
+        },
+        {
+          "name": "current",
+          "description": "The active publish matches the selected site content."
+        },
+        {
+          "name": "unpublished_changes",
+          "description": "Changed content requires an explicit republish when automatic publishing does not apply."
+        }
+      ],
+      "relationships": [
+        {
+          "type": "related",
+          "capability_id": "create-landing-page"
+        }
+      ],
+      "evidence_status": "repo_verified"
+    },
+    {
+      "id": "sharing-and-guest-access",
+      "title": "Sharing and guest access",
+      "summary": "Share supported project or output links with the intended audience while keeping editing, commenting, and private project access separate.",
+      "product_status": "shipped",
+      "availability": {
+        "kind": "all"
+      },
+      "publication_state": "reserved",
+      "public_url": "/docs/capabilities/sharing-and-guest-access",
+      "audiences": ["developers", "marketing-managers"],
+      "tags": ["collaboration", "sharing"],
+      "prerequisites": [
+        "Have access to the project or output you want to share. Project sharing can be changed by the project's creator or by the people who manage the team; a chat's files and previews can be shared only by the person who started that chat; site visibility needs edit access."
+      ],
+      "user_flow": [
+        "Choose the supported share or guest action on the relevant project or output.",
+        "Review the displayed access scope before copying the link.",
+        "Send the link to the intended reviewer.",
+        "Remove or change access when the collaboration ends."
+      ],
+      "states": [
+        {
+          "name": "ready",
+          "description": "The selected share target and access scope are available."
+        },
+        {
+          "name": "blocked",
+          "description": "Missing permission or an unsupported target prevents sharing."
+        },
+        {
+          "name": "error",
+          "description": "Link or guest-action failures are shown without widening access."
+        }
+      ],
+      "relationships": [
+        {
+          "type": "related",
+          "capability_id": "publish-sites"
+        }
+      ],
+      "evidence_status": "repo_verified"
+    },
+    {
+      "id": "skills",
+      "title": "Skills",
+      "summary": "Skills give the Studio agent task-specific instructions and workflows. The agent chooses relevant skills for the request, and you can add skills for just yourself, a project you can edit, or, as a team admin, the whole team from Explore.",
+      "product_status": "shipped",
+      "availability": {
+        "kind": "all"
+      },
+      "publication_state": "reserved",
+      "public_url": "/docs/capabilities/skills",
+      "audiences": ["developers", "marketing-managers"],
+      "tags": ["extensions", "skills"],
+      "prerequisites": ["Have a task or project where the skill is relevant."],
+      "user_flow": [
+        "Describe the desired outcome rather than a hidden implementation.",
+        "Let the agent choose relevant built-in skills.",
+        "Add a skill from Explore for yourself, a project you can edit, or, as a team admin, the whole team when a repeatable custom workflow is needed.",
+        "Review the result and refine the task."
+      ],
+      "states": [
+        {
+          "name": "ready",
+          "description": "Relevant skills are available to the task."
+        },
+        {
+          "name": "empty",
+          "description": "A task may not require any additional skill."
+        },
+        {
+          "name": "error",
+          "description": "Invalid or unavailable skill configuration is reported."
+        }
+      ],
+      "relationships": [
+        {
+          "type": "related",
+          "capability_id": "apps-and-tools"
+        }
+      ],
+      "evidence_status": "repo_verified"
+    },
+    {
+      "id": "apps-and-tools",
+      "title": "Apps, tools, and the MCP API",
+      "summary": "Apps and tools connect Studio tasks to approved external capabilities. Install, permission, and sign-in requirements remain specific to each connection. Your own AI tools, such as VS Code or ChatGPT, can also use Studio through its MCP API from Connect agents.",
+      "product_status": "shipped",
+      "availability": {
+        "kind": "all"
+      },
+      "publication_state": "reserved",
+      "public_url": "/docs/capabilities/apps-and-tools",
+      "audiences": ["developers", "marketing-managers"],
+      "tags": ["api", "apps", "mcp", "tools"],
+      "prerequisites": ["Have permission to connect the external service or tool."],
+      "user_flow": [
+        "Open Explore, choose Apps, and select the app.",
+        "For a custom app, review each tool's permission, Allowed, Ask first, or Denied.",
+        "Complete the provider-owned sign-in when required.",
+        "Use the connected capability from a relevant task.",
+        "To use Studio from your own AI tool, open Settings, choose Agent, and follow the steps for your tool in Connect agents."
+      ],
+      "states": [
+        {
+          "name": "loading",
+          "description": "Connection or permission state may still be loading."
+        },
+        {
+          "name": "ready",
+          "description": "The approved connection is available to relevant tasks."
+        },
+        {
+          "name": "blocked",
+          "description": "Missing permission, approval, or sign-in prevents use."
+        },
+        {
+          "name": "error",
+          "description": "Connection errors are shown without exposing credentials."
+        }
+      ],
+      "relationships": [
+        {
+          "type": "related",
+          "capability_id": "skills"
+        }
+      ],
+      "evidence_status": "repo_verified"
+    },
+    {
+      "id": "scheduled-runs",
+      "title": "Scheduled runs",
+      "summary": "Ask the Studio agent in chat to run a prompt later or on a recurring cadence. Each run continues the schedule's own chat, and you review executions and their results from Scheduled.",
+      "product_status": "shipped",
+      "availability": {
+        "kind": "all"
+      },
+      "publication_state": "reserved",
+      "public_url": "/docs/capabilities/scheduled-runs",
+      "audiences": ["developers", "marketing-managers"],
+      "tags": ["automation", "schedules"],
+      "prerequisites": ["Have usage access and edit access to the project the schedule works in."],
+      "user_flow": [
+        "In chat, ask for the future or recurring run.",
+        "Confirm the cadence, time, timezone, model, effort, and exact prompt when the agent asks.",
+        "Open Scheduled to confirm the schedule is active.",
+        "Review executions, and pause, resume, run now, or delete the schedule when needed."
+      ],
+      "states": [
+        {
+          "name": "loading",
+          "description": "Schedule and execution history may still be loading."
+        },
+        {
+          "name": "ready",
+          "description": "The schedule is active and eligible to create future runs."
+        },
+        {
+          "name": "blocked",
+          "description": "Invalid timing, such as runs closer than 15 minutes apart, prevents scheduling. A schedule whose creator lost project access is paused."
+        },
+        {
+          "name": "error",
+          "description": "A run that fails stays visible: View log shows the error, and View chat opens the run's chat when the run reached it."
+        }
+      ],
+      "relationships": [
+        {
+          "type": "related",
+          "capability_id": "how-the-agent-works"
+        }
+      ],
+      "evidence_status": "repo_verified"
+    },
+    {
+      "id": "writing-effective-briefs",
+      "title": "Write an effective brief",
+      "summary": "A useful Studio brief names the outcome, audience, source material, constraints, required states, and how the result will be judged.",
+      "product_status": "shipped",
+      "availability": {
+        "kind": "all"
+      },
+      "publication_state": "reserved",
+      "public_url": "/docs/capabilities/writing-effective-briefs",
+      "audiences": ["developers", "marketing-managers"],
+      "tags": ["briefs", "prompting"],
+      "prerequisites": ["Know the outcome and audience well enough to state them."],
+      "user_flow": [
+        "Name the desired outcome and intended audience.",
+        "Provide source material and constraints.",
+        "List required states or deliverables.",
+        "Add concrete acceptance criteria.",
+        "Send the brief and answer only the questions needed to proceed."
+      ],
+      "states": [
+        {
+          "name": "ready",
+          "description": "The brief gives Studio a bounded outcome and review criteria."
+        },
+        {
+          "name": "blocked",
+          "description": "Missing goals or conflicting constraints may need clarification in chat."
+        },
+        {
+          "name": "error",
+          "description": "An attachment that fails to upload is shown before Send, and Send stays unavailable until it is resolved."
+        }
+      ],
+      "relationships": [
+        {
+          "type": "related",
+          "capability_id": "first-generation"
+        }
+      ],
+      "evidence_status": "repo_verified"
+    },
+    {
+      "id": "landing-page-prompt-patterns",
+      "title": "Landing-page prompt patterns",
+      "summary": "Strong landing-page prompts combine the offer, audience, proof, conversion goal, brand direction, required sections, and responsive behavior.",
+      "product_status": "shipped",
+      "availability": {
+        "kind": "all"
+      },
+      "publication_state": "reserved",
+      "public_url": "/docs/capabilities/landing-page-prompt-patterns",
+      "audiences": ["developers", "marketing-managers"],
+      "tags": ["landing-pages", "prompting"],
+      "prerequisites": ["Know the offer, audience, and desired action."],
+      "user_flow": [
+        "State the offer and target audience.",
+        "Add proof, objections, and the primary action.",
+        "Describe required sections and brand direction.",
+        "Request responsive and accessible behavior.",
+        "Review the result against the conversion goal."
+      ],
+      "states": [
+        {
+          "name": "ready",
+          "description": "The prompt supplies enough product and audience context."
+        },
+        {
+          "name": "blocked",
+          "description": "Missing offer or audience facts prevent grounded copy."
+        },
+        {
+          "name": "error",
+          "description": "Conflicting requirements are surfaced for correction."
+        }
+      ],
+      "relationships": [
+        {
+          "type": "related",
+          "capability_id": "create-landing-page"
+        }
+      ],
+      "evidence_status": "repo_verified"
+    },
+    {
+      "id": "generation-failed-or-stuck",
+      "title": "Generation failed or is stuck",
+      "summary": "Use the task status and error message to distinguish waiting, temporary connection loss, blocked input, account limits, and a failed turn before retrying.",
+      "product_status": "shipped",
+      "availability": {
+        "kind": "all"
+      },
+      "publication_state": "reserved",
+      "public_url": "/docs/capabilities/generation-failed-or-stuck",
+      "audiences": ["developers", "marketing-managers"],
+      "tags": ["errors", "troubleshooting"],
+      "prerequisites": ["Keep the affected task open and preserve its error message."],
+      "user_flow": [
+        "Read the visible task status and error.",
+        "Confirm the project, input, and usage requirements.",
+        "Retry only when the message identifies a temporary failure.",
+        "Continue in the same task when history and files remain available.",
+        "Escalate with the task identifier and safe error text when recovery fails."
+      ],
+      "states": [
+        {
+          "name": "loading",
+          "description": "Queued or running work is not yet a failure."
+        },
+        {
+          "name": "blocked",
+          "description": "Missing input, access, or usage prevents progress."
+        },
+        {
+          "name": "error",
+          "description": "A failed turn reports a stable error and recovery action when available."
+        },
+        {
+          "name": "ready",
+          "description": "The task can accept a corrected follow-up or supported retry."
+        }
+      ],
+      "relationships": [
+        {
+          "type": "related",
+          "capability_id": "how-the-agent-works"
+        }
+      ],
+      "evidence_status": "repo_verified"
+    },
+    {
+      "id": "capabilities-models-and-limits",
+      "title": "Capabilities, models, and limits",
+      "summary": "The agent chooses capabilities for the task while the chosen model, account access, context, tools, and runtime determine the available execution envelope.",
+      "product_status": "shipped",
+      "availability": {
+        "kind": "all"
+      },
+      "publication_state": "reserved",
+      "public_url": "/docs/capabilities/capabilities-models-and-limits",
+      "audiences": ["developers", "marketing-managers"],
+      "tags": ["capabilities", "models"],
+      "prerequisites": ["Sign in and open an editable task."],
+      "user_flow": [
+        "Choose an available model when the task exposes model selection.",
+        "Describe the outcome so the agent can choose relevant capabilities.",
+        "Review any plan, tool, or input limitation shown before or during the task.",
+        "Split or clarify oversized work when Studio requests it."
+      ],
+      "states": [
+        {
+          "name": "ready",
+          "description": "The selected model and task capabilities are available."
+        },
+        {
+          "name": "blocked",
+          "description": "Account, tool, input, or model requirements prevent the requested path."
+        },
+        {
+          "name": "error",
+          "description": "Unsupported combinations are reported without inventing a capability."
+        }
+      ],
+      "relationships": [
+        {
+          "type": "related",
+          "capability_id": "skills"
+        }
+      ],
+      "evidence_status": "repo_verified"
+    }
+  ]
+}

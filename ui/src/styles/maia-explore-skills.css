@@ -1,0 +1,281 @@
+/*
+ * Skill and app cards on /explore. Mira's unlayered item and button sizes (46px row,
+ * 28px button) beat the row's own utilities there and clip the title and description,
+ * so the Maia page sizes the card itself. Every other page keeps ExploreRow as is.
+ */
+.style-mira:is([data-explore-tab="skills"], [data-explore-tab="apps"]) {
+  ul {
+    @apply gap-x-3 gap-y-2;
+  }
+
+  [data-slot="item"] {
+    @apply gap-3 rounded-xl border-black/7 bg-background p-2 transition-colors hover:border-black/12;
+  }
+
+  [data-slot="item"] > [data-slot="button"] {
+    @apply h-auto items-start gap-3 p-0 hover:bg-transparent;
+  }
+
+  [data-slot="item-media"] {
+    @apply size-9 self-start rounded-lg border border-black/7 bg-background text-muted-foreground;
+
+    > span {
+      @apply rounded-lg bg-transparent;
+    }
+
+    svg {
+      @apply size-4;
+    }
+  }
+
+  [data-slot="item-content"] {
+    @apply gap-0.5;
+  }
+
+  [data-slot="item-title"] {
+    @apply text-sm/5 font-medium;
+  }
+
+  [data-slot="item-description"] {
+    @apply text-xs/4 text-muted-foreground;
+  }
+
+  [data-slot="item-actions"] [data-slot="button"] {
+    @apply h-7 rounded-full border border-black/7 bg-background px-3 text-[0.8125rem] font-medium text-foreground hover:bg-muted;
+  }
+}
+
+/*
+ * Skills filter row in Maia: category chips match the page's quiet category chips,
+ * New skill is Maia's outline sm button and the sort trigger is Maia's select trigger
+ * (default size, unfold icon). The row itself is ExploreSkills, shared with /explore.
+ */
+.style-mira[data-explore-tab="skills"] {
+  /* Chips stay on one line and scroll; the row fades out on the right (see [data-chip-row] below). */
+  div:has(> [data-testid="explore-skill-categories"]) {
+    @apply not-phone:gap-4;
+  }
+
+  [data-testid="explore-skill-categories"] {
+    @apply gap-1.5 not-phone:min-w-0 not-phone:flex-1;
+
+    [data-slot="button"] {
+      @apply h-8 rounded-4xl border border-foreground/7 bg-transparent px-3 text-sm font-medium text-muted-foreground hover:bg-muted;
+    }
+
+    /* Same quiet chip as the page's CATEGORY_CHIP: primary outline on a light tint when chosen. */
+    [data-slot="button"].cn-button-variant-secondary {
+      @apply border-primary bg-foreground/5 text-foreground hover:bg-foreground/10;
+    }
+  }
+
+  [data-testid="explore-skill-categories"] + div {
+    @apply shrink-0 gap-1.5;
+
+    > [data-slot="button"] {
+      @apply h-8 gap-1 rounded-4xl border border-border bg-input/30 px-3 text-sm font-medium text-foreground hover:bg-input/50;
+
+      svg {
+        @apply size-4;
+      }
+    }
+
+    [data-slot="select-trigger"] {
+      @apply h-9 gap-1.5 rounded-4xl border border-input bg-input/30 px-3 text-sm text-foreground;
+
+      svg {
+        @apply hidden;
+      }
+
+      &::after {
+        @apply size-4 shrink-0 text-muted-foreground;
+        content: "";
+        background-color: currentColor;
+        mask: url("../assets/icons/unfold-more.svg") center / contain no-repeat;
+      }
+    }
+  }
+}
+
+/* Phones swap the Details pill for a bare chevron; its aria-label still names the skill. */
+@variant phone {
+  .style-mira:is([data-explore-tab="skills"], [data-explore-tab="apps"]) [data-slot="item-actions"] [data-slot="button"][aria-label^="Details"] {
+    @apply size-6 rounded-full border-0 bg-transparent p-0 text-muted-foreground hover:bg-transparent hover:text-foreground;
+    font-size: 0;
+
+    &::before {
+      @apply size-5;
+      content: "";
+      background-color: currentColor;
+      mask: url("../assets/icons/chevron-right.svg") center / contain no-repeat;
+    }
+  }
+}
+
+/*
+ * The sort list opens in a portal outside the tab, so it is scoped by the page's
+ * data-explore-page flag instead: Maia's select popup and item sizes, /explore past the
+ * phone only — phones keep Mira's 44px touch rows.
+ */
+:root[data-explore-page] .style-mira {
+  .cn-select-content {
+    @apply not-phone:min-w-36 not-phone:rounded-2xl not-phone:p-1 not-phone:shadow-2xl not-phone:ring-foreground/5;
+  }
+
+  .cn-select-item {
+    @apply not-phone:min-h-0 not-phone:gap-2.5 not-phone:rounded-xl not-phone:py-2 not-phone:pr-8 not-phone:pl-3 not-phone:text-sm;
+  }
+
+  .cn-select-item-indicator svg {
+    @apply not-phone:size-4;
+  }
+}
+
+/* The composer's pickers portal outside the page too; their search field is a pill on /explore.
+   Only the pickers: the shell's command palette and tab launcher keep their own field. */
+:root[data-explore-page] .style-maia [data-picker] .cn-command-input-group {
+  @apply not-phone:rounded-full;
+}
+
+/*
+ * Agents tab: Use and Details become Maia's sm default and outline buttons
+ * (32px pill, 14px label) in place of Mira's 24px ones. ExploreAgents is shared with /explore.
+ */
+.style-mira[data-explore-tab="agents"] [data-testid="explore-model-block"] [data-slot="button"] {
+  @apply h-8 gap-1 rounded-4xl border px-3 text-sm font-medium;
+
+  &.cn-button-variant-default {
+    @apply border-transparent bg-primary text-primary-foreground hover:bg-primary/80;
+  }
+
+  &.cn-button-variant-outline {
+    @apply border-border bg-input/30 text-foreground hover:bg-input/50;
+  }
+}
+
+/*
+ * Category chip rows (Skills, Made with Awesomic, Apps) keep one scrolling line. The last
+ * 48px fade to transparent so cut-off chips read as "more to scroll"; the end padding lets
+ * the final chip scroll clear of the fade.
+ */
+[data-explore-tab="skills"] [data-testid="explore-skill-categories"],
+[data-chip-row] {
+  /* overflow-y-hidden: a chip's focus ring must not give the row a vertical scroll that jumps under a finger. */
+  @apply flex-nowrap overflow-x-auto overflow-y-hidden overscroll-x-contain pe-12 [scrollbar-width:none];
+  mask-image: linear-gradient(to right, black calc(100% - 48px), transparent);
+}
+
+/*
+ * Apps tab: every remaining outline button (Add your own, Retry, Load more, Clear search)
+ * becomes Maia's sm outline pill, like New skill on the Skills tab.
+ */
+.style-mira[data-explore-tab="apps"] {
+  /* Add your own is a sheet/drawer trigger, so its data-slot names the trigger, not "button". */
+  :is([data-slot="button"], [data-slot="sheet-trigger"], [data-slot="drawer-trigger"]).cn-button-variant-outline:not([data-slot="item-actions"] *) {
+    @apply h-8 gap-1 rounded-4xl border border-border bg-input/30 px-3 text-sm font-medium text-foreground hover:bg-input/50;
+  }
+
+  [data-slot="button"].cn-button-variant-link {
+    @apply text-sm;
+  }
+}
+
+/*
+ * The Explore prompt field sits on the hero photo, so it keeps the photo glass's white outline
+ * (composer-photo-tone.ts) instead of Maia's grey border and focus ring, a dark frame over the grass.
+ */
+[data-explore-page] .style-maia .cn-composer {
+  @apply not-phone:border-white/45 not-phone:hover:border-white/70 not-phone:focus-within:border-white/70 not-phone:focus-within:ring-white/40;
+}
+
+/*
+ * The Explore prompt field (Maia, like Recents): its toolbar wraps only when the controls
+ * really run out of room, instead of below Recents' fixed 54rem, so a typical row (Agent/Human,
+ * project, model, reasoning, then the actions) stays on one line on a laptop screen too.
+ */
+[data-explore-page] .style-maia .cn-composer [data-composer-toolbar] {
+  @apply not-phone:flex-wrap;
+
+  > :first-child {
+    @apply not-phone:basis-auto;
+  }
+}
+
+/*
+ * Its toolbar chips (project, model, reasoning, context usage) are outlines only on the photo: no
+ * resting fill, so the glass shows through; hover and an open menu keep their tint. The context
+ * usage ring grows from 24px to the row's 36px, its ring scaled with it.
+ */
+[data-explore-page] .style-maia .cn-composer [data-composer-toolbar] > :first-child {
+  button:not(.cn-toggle-group-item, [data-variant="default"], :hover, [data-state="open"], [aria-expanded="true"]) {
+    @apply not-phone:bg-transparent;
+  }
+
+  [data-composer-context] {
+    @apply not-phone:size-9 not-phone:rounded-4xl not-phone:[&_svg]:size-5;
+
+    /* Ring on the photo: a 10% black track, the used share in solid black. Warning and danger
+       tones keep their own colour. */
+    circle:first-child {
+      @apply not-phone:stroke-black/10;
+    }
+
+    &.text-muted-foreground circle:last-child {
+      @apply not-phone:stroke-black;
+    }
+  }
+}
+
+/* The Talent picker's resting fill comes from the photo ink's `!` utilities (composer-photo-tone.ts),
+   so clearing it takes an important rule in the same utilities layer. */
+@layer utilities {
+  [data-explore-page] .style-maia .cn-composer [data-composer-toolbar] button[data-composer-talent]:not(:hover, [data-state="open"], [aria-expanded="true"]) {
+    @apply not-phone:bg-transparent!;
+  }
+
+  /* Quiet glass states for every toolbar chip, Talent picker included: hover is a light white
+     glass, an open menu a stronger one with a white outline, so its chip reads as the menu's owner. */
+  [data-explore-page] .style-maia .cn-composer [data-composer-toolbar] > :first-child button:not(.cn-toggle-group-item, [data-variant="default"]) {
+    &:hover {
+      @apply not-phone:bg-white/35!;
+    }
+
+    &:is([data-state="open"], [aria-expanded="true"]) {
+      @apply not-phone:border-white/95! not-phone:bg-white/70!;
+    }
+  }
+}
+
+/*
+ * The project, model and reasoning menus share one row language on /explore: a 4% black wash
+ * under the pointer or keyboard, and the chosen row a 6% wash in medium weight beside its check.
+ * The menus portal outside the page, so they key off the page flag on <html>.
+ */
+:root[data-explore-page] .style-maia {
+  .cn-command-item {
+    @apply data-selected:bg-black/4;
+
+    &[data-checked="true"] {
+      @apply bg-black/6 font-medium data-selected:bg-black/8;
+    }
+  }
+
+  [data-model-menu] {
+    /* A model row is a plain div; keyboard focus lands on its buttons, so it reads has-focus-visible. */
+    [data-model-row] {
+      @apply hover:bg-black/4 has-focus-visible:bg-black/4;
+    }
+
+    .cn-dropdown-menu-sub-trigger {
+      @apply hover:bg-black/4 focus:bg-black/4 data-[state=open]:bg-black/4;
+    }
+
+    [data-model-row][data-checked] {
+      @apply bg-black/6 font-medium hover:bg-black/8 has-focus-visible:bg-black/8;
+    }
+  }
+
+  .cn-dropdown-menu-content[data-reasoning-menu] .cn-dropdown-menu-radio-item {
+    @apply focus:bg-black/4 data-[state=checked]:bg-black/6 data-[state=checked]:font-medium data-[state=checked]:focus:bg-black/8;
+  }
+}

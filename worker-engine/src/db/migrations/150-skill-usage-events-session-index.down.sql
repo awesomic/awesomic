@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS skill_usage_events_session_created_idx;

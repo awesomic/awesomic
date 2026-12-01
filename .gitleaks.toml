@@ -1,0 +1,50 @@
+title = "Awesomic Studio gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "anthropic-api-key"
+description = "Anthropic API Key"
+regex = '''sk-ant-[a-zA-Z0-9\-_]{80,}'''
+keywords = ["sk-ant-"]
+
+[[rules]]
+id = "anthropic-oauth-token"
+description = "Anthropic OAuth access/refresh token"
+regex = '''sk-ant-(oat|ort)[0-9a-z]{2}-[A-Za-z0-9_\-]{80,}'''
+keywords = ["sk-ant-oat", "sk-ant-ort"]
+
+[allowlist]
+description = "Global allowlist"
+
+paths = [
+  '''artifacts/''',
+  '''worker-engine/artifacts/''',
+  '''\.playwright-mcp/''',
+  '''test-results/''',
+  '''ui/test-results/''',
+  '''ui/playwright-report/''',
+  '''refs/''',
+  '''research/''',
+  '''reference/''',
+  '''\.env\.example$''',
+]
+
+stopwords = [
+  "example",
+  "placeholder",
+  "dummy",
+  "fake",
+  "test-token",
+  "gitleaks-",
+  "osv-scanner-",
+  "gstack-",
+]
+
+regexes = [
+  '''sk-ant-(api03|oat01|ort01)-fake''',
+  # Public, fixed identifier for the conservative Memory token estimator. This
+  # is product metadata, not a credential; keep the exception literal-only.
+  '''utf8_bytes_div_2_v1''',
+]

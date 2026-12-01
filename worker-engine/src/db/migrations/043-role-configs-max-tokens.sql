@@ -1,0 +1,3 @@
+
+ALTER TABLE role_configs
+  ADD COLUMN IF NOT EXISTS max_tokens INTEGER;

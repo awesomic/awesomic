@@ -1,0 +1,4 @@
+
+ALTER TABLE runs DROP CONSTRAINT fk_runs_task;
+ALTER TABLE runs ADD CONSTRAINT fk_runs_task
+  FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE;

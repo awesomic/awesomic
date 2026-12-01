@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/awesomic/awesomic/security/advisories/new
+    about: Please report security issues privately, not as a public issue.
+  - name: Self-hosting guide
+    url: https://github.com/awesomic/awesomic/blob/main/docs/self-hosting.md
+    about: Install, update, back up and run Awesomic on your own machine or server.
+  - name: Awesomic Cloud account help
+    url: https://awesomic.com
+    about: Questions about your Awesomic Cloud account.

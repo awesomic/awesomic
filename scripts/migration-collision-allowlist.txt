@@ -1,0 +1,35 @@
+# Migrations that share a numeric prefix and are both already merged to main:
+# pairs from before the collision gate landed (2026-07-04), and pairs where two
+# PRs took the same number and both merged. A merged migration cannot be renamed
+# (databases record applied migrations by filename, and this script refuses a
+# base migration that disappears), so the pair is recorded here instead. Never
+# add a line for a migration that is not yet on the target branch - renumber it
+# (AGENTS.md "Git, review, and completion").
+016-waitlist-signups.sql
+016-waitlist.sql
+028-task-messages.sql
+028-credit-topups-audit.sql
+029-waiting-selection-status.sql
+029-backfill-task-created-by.sql
+036-opus-4-7-upgrade.sql
+036-comment-target-artifact.sql
+037-sonnet-4-6-upgrade.sql
+037-comment-page-scope.sql
+045-ux-designer-lean.sql
+045-style-planner-sonnet.sql
+083-v2-agent-sessions.sql
+083-figma-classification-strict-reuse.sql
+084-v2-agent-messages.sql
+084-figma-oauth-tokens.sql
+112-scheduled-runs.sql
+112-slack-mcp-agent-tool.sql
+117-ordinal-oauth-binding-backfill.sql
+117-figma-mcp-oauth-metadata.sql
+271-team-allowed-agent-models.sql
+271-users-phone.sql
+357-dream-safety-reports.sql
+357-gallery-media-optimize-jobs.sql
+375-push-deliveries-mention-event.sql
+375-team-included-seats.sql
+379-browser.sql
+379-chat-pins.sql

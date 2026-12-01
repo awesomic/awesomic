@@ -1,0 +1,705 @@
+#!/usr/bin/env bash
+# Awesomic on your own laptop or server (docs/self-hosting.md).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ENV_FILE="$ROOT/worker-engine/.env"
+COMPOSE=(docker compose -f "$ROOT/docker-compose.selfhost.yml")
+# The worker's one copy of the install code (worker-engine/src/auth/setup-code.ts, relative to
+# the image's WORKDIR /app/worker-engine). It exists only until the owner account is created.
+SETUP_CODE_PATH="/app/worker-engine/artifacts/install/setup-code"
+EXIT_ALREADY_INSTALLED=3
+# `./awesomic update` found no signed release to install: no update/trust, or no release feed
+# (none published yet, or unreachable). Setup then builds from this checkout instead.
+EXIT_NO_RELEASE=4
+# The tags docker-compose.build.yml gives the images it builds from this checkout.
+SOURCE_IMAGE_PREFIX="awesomic-source"
+
+usage() {
+  cat <<'EOF'
+Usage:
+  ./awesomic setup [--no-open] [--build]
+      Fill the generate-once block of worker-engine/.env, install the newest signed release,
+      start Awesomic and the daily update trigger, then open (or with --no-open, print) the
+      one-time setup link where you create the owner account. When no signed release can be
+      installed (none published yet, or the release feed is unreachable), or with --build,
+      it builds the images from this checkout instead and leaves automatic updates off.
+  ./awesomic setup --owner-email <email> --owner-name <name> --owner-password-stdin
+      Same, but create the owner from this shell instead of the setup link. The password is
+      read from stdin. Needs INTERNAL_ADMISSION_MODE=invite-only (the default). Exit 3 when
+      Awesomic is already installed.
+  ./awesomic update
+      Install the newest signed release: verify, back up the database, let running chats
+      finish, swap, and roll back by itself if the new version is unhealthy. The trigger
+      setup installs runs it daily at 04:00 and after boot; there is no off switch.
+Host ports are 80 and 443; set AWESOMIC_HTTP_PORT / AWESOMIC_HTTPS_PORT (in the shell or in a
+.env next to docker-compose.selfhost.yml) and PUBLIC_APP_URL to use others.
+EOF
+}
+
+die() { echo "awesomic: $*" >&2; exit 1; }
+usage_error() { echo "awesomic: $*" >&2; usage >&2; exit 2; }
+
+# Last assignment of KEY in worker-engine/.env (the one Compose uses), without quotes.
+env_value() {
+  local value
+  value="$(grep -E "^$1=" "$ENV_FILE" | tail -n 1 | cut -d= -f2-)" || true
+  value="${value%\"}"
+  printf '%s' "${value#\"}"
+}
+
+random_hex() { od -An -N32 -tx1 /dev/urandom | tr -d ' \n'; }
+
+# Fills every empty KEY= line between the generate-once markers, once. A value that is set is
+# never touched: changing one would lock out the database or make stored secrets unreadable.
+fill_generate_once() {
+  local tmp="$ENV_FILE.tmp.$$" line key value inside=0 seen=0 filled=0 postgres="" redis=""
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in
+      "# --- generate once"*) inside=1 seen=1 ;;
+      "# --- end generate once"*) inside=0 ;;
+      *)
+        if [ "$inside" = 1 ] && [[ "$line" =~ ^([A-Z_]+)=(.*)$ ]]; then
+          key="${BASH_REMATCH[1]}" value="${BASH_REMATCH[2]}"
+          if [ -z "$value" ]; then
+            case "$key" in
+              DATABASE_URL) value="postgresql://worker:$postgres@postgres:5432/worker_engine" ;;
+              REDIS_URL) value="redis://:$redis@redis:6379" ;;
+              *) value="$(random_hex)" ;;
+            esac
+            line="$key=$value" filled=$((filled + 1))
+          fi
+          case "$key" in POSTGRES_PASSWORD) postgres="$value" ;; REDIS_PASSWORD) redis="$value" ;; esac
+        fi
+        ;;
+    esac
+    printf '%s\n' "$line"
+  done <"$ENV_FILE" >"$tmp"
+  if [ "$seen" = 0 ] || [ -z "$postgres" ] || [ -z "$redis" ]; then
+    rm -f -- "$tmp"
+    die "worker-engine/.env has no generate-once block with POSTGRES_PASSWORD and REDIS_PASSWORD; copy it from worker-engine/.env.example"
+  fi
+  chmod 600 "$tmp"
+  mv -f -- "$tmp" "$ENV_FILE"
+  [ "$filled" = 0 ] || echo "Generated $filled value(s) in worker-engine/.env (keep this file private)."
+}
+
+# Builds the three release images from this checkout (docker-compose.build.yml tags them
+# awesomic-source/<name>:local) and pins them in the project .env, with no AWESOMIC_VERSION.
+build_from_source() {
+  local name
+  echo "Building Awesomic from this checkout (the first build takes several minutes)..."
+  "${COMPOSE[@]}" -f "$ROOT/docker-compose.build.yml" build || die "the build did not finish: see the output above"
+  FEED_VERSION="" FEED_IMAGES=()
+  for name in "${RELEASE_IMAGES[@]}"; do FEED_IMAGES+=("$name $SOURCE_IMAGE_PREFIX/$name:local"); done
+  write_pins || die "could not write the image pins to .env"
+}
+
+# Prints the install code, or nothing once the owner account exists (the worker deletes the file).
+read_setup_code() {
+  "${COMPOSE[@]}" exec -T worker sh -c "cat $SETUP_CODE_PATH 2>/dev/null || true"
+}
+
+# Opens the link in a desktop browser; on a headless server it stays printed only.
+open_url() {
+  if [ "$(uname -s)" = Darwin ]; then
+    open "$1" >/dev/null 2>&1 || true
+  elif [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && command -v xdg-open >/dev/null 2>&1; then
+    xdg-open "$1" >/dev/null 2>&1 || true
+  fi
+}
+
+# Both checks run before anything is written: a Docker client with Compose v2, and a daemon this
+# user can reach (Docker Desktop started, or the Linux user in the docker group).
+require_docker() {
+  docker compose version >/dev/null 2>&1 || die "Docker with Compose v2 is required (docs/self-hosting.md § Requirements)"
+  docker info >/dev/null 2>&1 ||
+    die "Docker is not running, or this user cannot reach it: start Docker (Docker Desktop, or sudo systemctl start docker) and run ./awesomic setup again"
+}
+
+setup() {
+  local email="" name="" password_stdin=0 no_open=0 build=0 public_url code status=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      # --admin-* are the older spellings of --owner-*; both keep working.
+      --owner-email | --admin-email) [ $# -ge 2 ] || usage_error "$1 needs a value"; email="$2"; shift 2 ;;
+      --owner-name | --admin-name) [ $# -ge 2 ] || usage_error "$1 needs a value"; name="$2"; shift 2 ;;
+      --owner-password-stdin | --admin-password-stdin) password_stdin=1; shift ;;
+      --no-open) no_open=1; shift ;;
+      --build) build=1; shift ;;
+      -h | --help) usage; exit 0 ;;
+      *) usage_error "unknown option: $1" ;;
+    esac
+  done
+  if [ -n "$email$name" ] || [ "$password_stdin" = 1 ]; then
+    [ -n "$email" ] && [ -n "$name" ] && [ "$password_stdin" = 1 ] ||
+      usage_error "--owner-email, --owner-name and --owner-password-stdin go together"
+  fi
+
+  require_docker
+  if [ ! -f "$ENV_FILE" ]; then
+    cp "$ROOT/worker-engine/.env.example" "$ENV_FILE"
+    echo "Created worker-engine/.env from worker-engine/.env.example."
+  fi
+  fill_generate_once
+  mkdir -p "$ROOT/logs"
+
+  if [ "$build" = 0 ]; then
+    echo "Installing the newest signed Awesomic release (the first download takes several minutes)..."
+    (update) || status=$?
+    if [ "$status" = "$EXIT_NO_RELEASE" ] && [ -z "$(current_version)" ]; then
+      echo "No signed release could be installed, so Awesomic is built from this checkout instead."
+      build=1
+    elif [ "$status" != 0 ]; then
+      die "the install did not finish: see logs/update.log"
+    elif ! grep -qE '^AWESOMIC_WORKER_IMAGE=.' "$PIN_FILE" 2>/dev/null; then
+      die "the install was skipped, so there is nothing to start: see logs/update.log"
+    fi
+    status=0
+  fi
+  [ "$build" = 0 ] || build_from_source
+  "${COMPOSE[@]}" up -d
+  if [ "$build" = 0 ]; then
+    install_update_trigger
+  else
+    echo "Automatic updates are off: this Studio runs images built from this checkout, not a signed"
+    echo "release. Moving to signed releases later: docs/self-hosting.md § Updates."
+  fi
+  public_url="$(env_value PUBLIC_APP_URL)"
+  public_url="${public_url:-http://localhost}"
+  public_url="${public_url%/}"
+
+  if [ -n "$email" ]; then
+    "${COMPOSE[@]}" exec -T worker bun run scripts/create-admin.ts --email "$email" --name "$name" || status=$?
+    [ "$status" = 0 ] || exit "$status"
+    echo "Sign in at $public_url/login, then connect your free Awesomic account in Settings."
+    return
+  fi
+
+  code="$(read_setup_code)" || die "could not reach the worker: ${COMPOSE[*]} logs worker"
+  if [ -z "$code" ]; then
+    echo "Awesomic is already installed: sign in at $public_url/login."
+    exit "$EXIT_ALREADY_INSTALLED"
+  fi
+  echo "Open this link once to create the owner account (it works until a restart):"
+  echo "AWESOMIC_SETUP_URL=$public_url/install#code=$code"
+  [ "$no_open" = 1 ] || open_url "$public_url/install#code=$code"
+}
+
+# ---------------------------------------------------------------------------------------------
+# ./awesomic update: install the newest signed, non-revoked release (docs/self-hosting.md
+# § Updates). Steps, each one line in logs/update.log: verify → disk check → backup → drain →
+# swap → start → health; on failure the images and files go back by themselves, the database
+# never does (releases are expand/contract, so the previous version runs on the new schema).
+UPDATE_DIR="$ROOT/update"
+STATE_DIR="$UPDATE_DIR/state"
+KEPT_DIR="$UPDATE_DIR/releases"
+BACKUP_DIR="$ROOT/backups"
+UPDATE_LOG="$ROOT/logs/update.log"
+# Compose reads this project .env for the image pins; the updater owns its AWESOMIC_VERSION and
+# AWESOMIC_*_IMAGE lines and keeps every other line (AWESOMIC_HTTP_PORT, AWESOMIC_HTTPS_PORT).
+PIN_FILE="$ROOT/.env"
+# cosign runs as this digest-pinned container, so the host needs no install.
+COSIGN_IMAGE="ghcr.io/sigstore/cosign/cosign:v3.0.6@sha256:de9c65609e6bde17e6b48de485ee788407c9502fa08b8f4459f595b21f56cd00"
+# Same names and order as RELEASE_IMAGES / RELEASE_FILES in worker-engine/src/shared/release-feed.ts.
+RELEASE_IMAGES=(worker ui pptx-sidecar)
+RELEASE_FILES=(docker-compose.selfhost.yml Caddyfile.selfhost awesomic)
+KEEP=3
+MIN_FREE_KB=1048576
+HEALTH_TRIES=60
+CALVER='^[0-9]{4}\.(0[1-9]|1[0-2])\.(0[1-9]|[12][0-9]|3[01])-[1-9][0-9]*$'
+
+log() {
+  local line
+  line="$(date -u +%Y-%m-%dT%H:%M:%SZ) $1 ${*:2}"
+  printf '%s\n' "$line" >>"$UPDATE_LOG"
+  printf '%s\n' "$line"
+}
+
+sha256_of() {
+  if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1; else shasum -a 256 "$1" | cut -d' ' -f1; fi
+}
+
+# YYYY.MM.DD-N as a key that sorts as a string.
+version_key() { printf '%s%06d' "${1%-*}" "${1##*-}"; }
+newer() { [[ "$(version_key "$1")" > "$(version_key "$2")" ]]; }
+
+# update/trust: `<key> <value>` lines. No release ever replaces this file.
+read_trust() {
+  local key value
+  TRUST_FEED="" TRUST_REGISTRY="" TRUST_IDENTITY="" TRUST_ISSUER="" TRUST_KEY=""
+  [ -f "$UPDATE_DIR/trust" ] || return 1
+  while read -r key value; do
+    case "$key" in
+      feed) TRUST_FEED="${value%/}" ;;
+      registry) TRUST_REGISTRY="$value" ;;
+      identity) TRUST_IDENTITY="$value" ;;
+      issuer) TRUST_ISSUER="$value" ;;
+      key) TRUST_KEY="$value" ;;
+      "" | "#"*) ;;
+      *) return 1 ;;
+    esac
+  done <"$UPDATE_DIR/trust"
+  [[ "$TRUST_FEED" =~ ^(https://|http://(localhost|127\.0\.0\.1)(:[0-9]+)?/)[^[:space:]]+$ ]] || return 1
+  [[ "$TRUST_REGISTRY" =~ ^[a-z0-9.-]+(:[0-9]+)?(/[a-z0-9]+([._-][a-z0-9]+)*)+$ ]] || return 1
+  if [ -n "$TRUST_KEY" ]; then
+    [[ "$TRUST_KEY" =~ ^[A-Za-z0-9._-]+$ ]] && [ -f "$UPDATE_DIR/$TRUST_KEY" ]
+  else
+    [[ "$TRUST_IDENTITY" == ^* && "$TRUST_ISSUER" =~ ^https:// ]]
+  fi
+}
+
+# cosign <dir> <command> <args…>, with <dir> read-only at /work and update/ at /trust.
+run_cosign() {
+  local dir="$1" command="$2" flags
+  shift 2
+  if [ -n "$TRUST_KEY" ]; then
+    flags=(--key "/trust/$TRUST_KEY" --insecure-ignore-tlog=true)
+  else
+    flags=(--certificate-identity-regexp "$TRUST_IDENTITY" --certificate-oidc-issuer "$TRUST_ISSUER")
+  fi
+  docker run --rm --network host -v "$dir:/work:ro" -v "$UPDATE_DIR:/trust:ro" "$COSIGN_IMAGE" \
+    "$command" "${flags[@]}" "$@" >/dev/null 2>&1
+}
+
+# release.json exactly as serializeReleaseFeed writes it, as `version V`, `image NAME REPO DIGEST`,
+# `file PATH SHA256` and `revoked V` lines. Any other shape fails.
+parse_feed() {
+  awk '
+    function fail() { bad = 1; exit }
+    function value(line) { sub(/^ *"[a-z0-9]+": "/, "", line); sub(/",?$/, "", line); return line }
+    NR == 1 { if ($0 != "{") fail(); next }
+    section == "" && /^  "version": "[^" ]+",$/ { print "version " value($0); next }
+    section == "" && /^  "(images|files)": \[$/ { section = ($0 ~ /images/) ? "image" : "file"; next }
+    section == "" && $0 == "  \"revoked\": []" { next }
+    section == "" && $0 == "  \"revoked\": [" { section = "revoked"; next }
+    section == "" && $0 == "}" { done = 1; next }
+    section == "revoked" && $0 == "  ]" { section = ""; next }
+    section == "revoked" && /^    "[^" ]+",?$/ { v = $0; gsub(/[ ",]/, "", v); print "revoked " v; next }
+    (section == "image" || section == "file") && $0 == "  ]," { section = ""; next }
+    (section == "image" || section == "file") && $0 == "    {" { out = section; keys = ""; next }
+    (section == "image" || section == "file") && /^    },?$/ {
+      if (keys != (section == "image" ? " name repository digest" : " path sha256")) fail()
+      print out; next
+    }
+    (section == "image" || section == "file") && /^      "[a-z0-9]+": "[^" ]+",?$/ {
+      k = $0; sub(/^ *"/, "", k); sub(/".*/, "", k); keys = keys " " k; out = out " " value($0); next
+    }
+    { fail() }
+    END { if (bad || !done) exit 1 }
+  ' "$1"
+}
+
+# Loads <dir>/release.json into FEED_* under the field rules of release-feed.ts; each image must
+# come from the trusted registry.
+load_feed() {
+  local records kind a b c rest names="" paths=""
+  records="$(parse_feed "$1/release.json")" || return 1
+  FEED_VERSION="" FEED_IMAGES=() FEED_FILES=() FEED_REVOKED=" "
+  while read -r kind a b c rest; do
+    [ -z "$rest" ] || return 1
+    case "$kind" in
+      version) [[ "$a" =~ $CALVER && -z "$b" ]] || return 1; FEED_VERSION="$a" ;;
+      image)
+        [[ "$b" == "$TRUST_REGISTRY/$a" && "$c" =~ ^sha256:[0-9a-f]{64}$ ]] || return 1
+        FEED_IMAGES+=("$a $b@$c")
+        names="$names $a" ;;
+      file)
+        [[ "$b" =~ ^[0-9a-f]{64}$ && -z "$c" ]] || return 1
+        FEED_FILES+=("$a $b")
+        paths="$paths $a" ;;
+      revoked) [[ "$a" =~ $CALVER && -z "$b" ]] || return 1; FEED_REVOKED="$FEED_REVOKED$a " ;;
+      *) return 1 ;;
+    esac
+  done <<<"$records"
+  [ -n "$FEED_VERSION" ] && [ "$names" = " ${RELEASE_IMAGES[*]}" ] && [ "$paths" = " ${RELEASE_FILES[*]}" ]
+}
+
+# REVOKED is the newest signed feed's list, whichever release is being installed.
+is_revoked() { [[ "$REVOKED" == *" $1 "* ]]; }
+current_version() { grep -E '^AWESOMIC_VERSION=' "$PIN_FILE" 2>/dev/null | tail -n 1 | cut -d= -f2- || true; }
+
+take_lock() {
+  local pid
+  if ! mkdir "$UPDATE_DIR/.lock" 2>/dev/null; then
+    pid="$(cat "$UPDATE_DIR/.lock/pid" 2>/dev/null || true)"
+    if [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null; then return 1; fi
+    rm -rf "$UPDATE_DIR/.lock"
+    mkdir "$UPDATE_DIR/.lock" || return 1
+  fi
+  echo "$$" >"$UPDATE_DIR/.lock/pid"
+}
+
+fetch() { curl -fsSL --retry 2 --max-time 600 -o "$2" "$1"; }
+
+verify_feed() {
+  if ! run_cosign "$1" verify-blob --bundle /work/release.json.bundle /work/release.json; then
+    log refused "release.json signature does not verify; nothing changed"
+    return 1
+  fi
+  load_feed "$1" || { log refused "release.json is not a valid release feed; nothing changed"; return 1; }
+}
+
+check_files() {
+  local entry
+  for entry in "${FEED_FILES[@]}"; do
+    if [ "$(sha256_of "$1/files/${entry%% *}" 2>/dev/null)" != "${entry#* }" ]; then
+      log refused "${entry%% *} does not match release.json; nothing changed"
+      return 1
+    fi
+  done
+}
+
+disk_ok() {
+  local free need="$MIN_FREE_KB" newest size
+  free="$(df -Pk "$BACKUP_DIR" | awk 'NR == 2 { print $4 }')" || free=""
+  # Dumps are named by UTC time first, so the glob's last match is the newest.
+  for newest in "$BACKUP_DIR"/awesomic-*.dump; do :; done
+  if [ -f "$newest" ]; then
+    size=$(($(wc -c <"$newest") * 2 / 1024))
+    [ "$size" -le "$need" ] || need="$size"
+  fi
+  [[ "$free" =~ ^[0-9]+$ ]] && [ "$free" -ge "$need" ] && return 0
+  log refused "not enough disk space for a backup (${free:-?} KB free, $need KB needed); nothing changed"
+  return 1
+}
+
+backup() {
+  local file
+  file="$BACKUP_DIR/awesomic-$(date -u +%Y%m%dT%H%M%SZ)-$1.dump"
+  if "${COMPOSE[@]}" exec -T postgres pg_dump -Fc -U worker worker_engine >"$file.partial" && [ -s "$file.partial" ]; then
+    chmod 600 "$file.partial"
+    mv -f "$file.partial" "$file"
+    log backup "database saved to backups/${file##*/}"
+    return 0
+  fi
+  rm -f "$file.partial"
+  log refused "the database backup failed (disk full?); nothing changed"
+  return 1
+}
+
+# Replaces the image pins in the project .env with FEED_VERSION's and keeps every other line.
+# A source build (empty FEED_VERSION) pins its local images and no version.
+write_pins() {
+  local entry name
+  {
+    grep -vE '^AWESOMIC_(VERSION|[A-Z_]+_IMAGE)=' "$PIN_FILE" 2>/dev/null || true
+    [ -z "$FEED_VERSION" ] || echo "AWESOMIC_VERSION=$FEED_VERSION"
+    for entry in "${FEED_IMAGES[@]}"; do
+      name="$(printf '%s' "${entry%% *}" | tr 'a-z-' 'A-Z_')"
+      echo "AWESOMIC_${name}_IMAGE=${entry#* }"
+    done
+  } >"$PIN_FILE.new.$$" && mv -f "$PIN_FILE.new.$$" "$PIN_FILE"
+}
+
+# A rename, never a write in place: a running ./awesomic keeps reading its old copy.
+place_file() {
+  local mode=644
+  [ "$2" != awesomic ] || mode=755
+  cp "$1" "$ROOT/$2.new.$$" && chmod "$mode" "$ROOT/$2.new.$$" && mv -f "$ROOT/$2.new.$$" "$ROOT/$2"
+}
+
+# The new files, then the new pins. Any failure (a full disk) returns non-zero for a rollback.
+swap_in() {
+  local path
+  for path in "${RELEASE_FILES[@]}"; do place_file "$1/files/$path" "$path" || return 1; done
+  write_pins
+}
+
+# Healthy = /health answers "healthy" with <version>, and the worker logged
+# worker.started{<version>} (it finished booting) since STARTED_AT.
+healthy() {
+  local i body
+  for ((i = 0; i < HEALTH_TRIES; i++)); do
+    body="$("${COMPOSE[@]}" exec -T worker curl -sf http://localhost:3000/health 2>/dev/null)" || body=""
+    if [[ "$body" == *'"status":"healthy"'* && "$body" == *"\"version\":\"$1\""* ]] &&
+      "${COMPOSE[@]}" logs --no-color --since "$STARTED_AT" worker >"$STAGE/worker.log" 2>/dev/null &&
+      awk -v v="\"version\":\"$1\"" 'index($0, "\"event\":\"worker.started\"") && index($0, v) { ok = 1 } END { exit !ok }' "$STAGE/worker.log"; then
+      return 0
+    fi
+    sleep 10
+  done
+  return 1
+}
+
+# Puts back the files and pins saved before the swap and restarts <from>.
+rollback() {
+  local from="$1" path
+  for path in "${RELEASE_FILES[@]}"; do
+    [ ! -f "$STATE_DIR/prev/$path" ] || place_file "$STATE_DIR/prev/$path" "$path" ||
+      { log rollback "FAILED: could not put $path back; the next run tries again"; return 1; }
+  done
+  if [ -f "$STATE_DIR/prev/.env" ]; then
+    { cp -p "$STATE_DIR/prev/.env" "$PIN_FILE.new.$$" && mv -f "$PIN_FILE.new.$$" "$PIN_FILE"; } ||
+      { log rollback "FAILED: could not put .env back; the next run tries again"; return 1; }
+  else
+    rm -f "$PIN_FILE"
+  fi
+  if [ -z "$from" ]; then
+    rm -rf "$STATE_DIR"
+    log rollback "the first install did not start; its files are back as they were"
+    return 0
+  fi
+  STARTED_AT="$(($(date +%s) - 5))"
+  if "${COMPOSE[@]}" up -d --force-recreate && healthy "$from"; then
+    rm -rf "$STATE_DIR"
+    log rollback "back on $from (images and files); the database backup stays in backups/"
+    return 0
+  fi
+  log rollback "FAILED: $from is not healthy either; the next run tries again (docs/self-hosting.md § Updates)"
+  return 1
+}
+
+kept_images() {
+  { parse_feed "$KEPT_DIR/$1/release.json" 2>/dev/null || true; } | awk '$1 == "image" { print $3 "@" $4 }'
+}
+
+# Keeps the KEEP newest backups and the KEEP newest non-revoked releases (always <running>), and
+# removes the images only the dropped releases used.
+prune() {
+  local name v dir keep=" $1 " count=1 dumps=()
+  for name in "$BACKUP_DIR"/awesomic-*.dump; do [ ! -f "$name" ] || dumps+=("$name"); done
+  while [ "${#dumps[@]}" -gt "$KEEP" ]; do
+    rm -f "${dumps[0]}"
+    dumps=("${dumps[@]:1}")
+  done
+  for dir in "$KEPT_DIR"/*/; do
+    [ -d "$dir" ] || continue
+    v="$(basename "$dir")"
+    printf '%s %s\n' "$(version_key "$v")" "$v"
+  done | sort -r >"$STAGE/kept"
+  while read -r _ v; do
+    if [ "$count" -lt "$KEEP" ] && [[ "$keep" != *" $v "* ]] && ! is_revoked "$v"; then
+      keep="$keep$v "
+      count=$((count + 1))
+    fi
+  done <"$STAGE/kept"
+  : >"$STAGE/kept-images"
+  for v in $keep; do kept_images "$v" >>"$STAGE/kept-images"; done
+  while read -r _ v; do
+    [[ "$keep" != *" $v "* ]] || continue
+    kept_images "$v" | while read -r name; do
+      grep -qxF "$name" "$STAGE/kept-images" || docker image rm "$name" >/dev/null 2>&1 || true
+    done
+    rm -rf "${KEPT_DIR:?}/$v"
+  done <"$STAGE/kept"
+}
+
+# Installs the release in <dir> (feed verified and loaded, files checked) over <from>.
+install_release() {
+  local dir="$1" from="$2" to="$FEED_VERSION" entry path
+  for entry in "${FEED_IMAGES[@]}"; do
+    run_cosign "$dir" verify "${entry#* }" ||
+      { log refused "image ${entry#* } is not signed by the trusted release workflow; nothing changed"; return 1; }
+  done
+  log verify "$to: release.json, ${#FEED_FILES[@]} files and ${#FEED_IMAGES[@]} images verified"
+  mkdir -p "$BACKUP_DIR" && chmod 700 "$BACKUP_DIR"
+  [ -z "$from" ] || disk_ok || return 1
+  for entry in "${FEED_IMAGES[@]}"; do
+    docker pull -q "${entry#* }" >/dev/null || { log refused "could not pull ${entry#* }; nothing changed"; return 1; }
+  done
+  [ -z "$from" ] || backup "$from" || return 1
+  if [ "$dir" != "$KEPT_DIR/$to" ]; then
+    rm -rf "${KEPT_DIR:?}/$to" && mkdir -p "$KEPT_DIR/$to"
+    cp -R "$dir/release.json" "$dir/release.json.bundle" "$dir/files" "$KEPT_DIR/$to/"
+  fi
+  rm -rf "$STATE_DIR" && mkdir -p "$STATE_DIR/prev"
+  for path in "${RELEASE_FILES[@]}" .env; do [ ! -f "$ROOT/$path" ] || cp -p "$ROOT/$path" "$STATE_DIR/prev/$path"; done
+  printf 'from=%s\nto=%s\n' "$from" "$to" >"$STATE_DIR/in-progress"
+  if [ -n "$from" ]; then
+    log drain "stopping the worker: running chats finish or go back to the queue (up to 10 minutes)"
+    "${COMPOSE[@]}" stop worker >/dev/null || log drain "the worker did not stop cleanly"
+  fi
+  STARTED_AT="$(($(date +%s) - 5))"
+  if swap_in "$dir" && log swap "files and image pins of $to in place" && "${COMPOSE[@]}" up -d && healthy "$to"; then
+    rm -rf "$STATE_DIR"
+    log "done" "installed $to"
+    prune "$to"
+    return 0
+  fi
+  log health "$to did not become healthy; rolling back to ${from:-the files before the first install}"
+  rollback "$from" || return 2
+  return 1
+}
+
+# The newest kept release other than <current> that is not revoked.
+kept_fallback() {
+  local dir v best=""
+  for dir in "$KEPT_DIR"/*/; do
+    v="$(basename "$dir")"
+    [[ "$v" =~ $CALVER && "$v" != "$1" ]] || continue
+    is_revoked "$v" && continue
+    if [ -z "$best" ] || newer "$v" "$best"; then best="$v"; fi
+  done
+  printf '%s' "$best"
+}
+
+update() {
+  local tool current from target status=0
+  [ $# -eq 0 ] || usage_error "update takes no options"
+  mkdir -p "$ROOT/logs" "$UPDATE_DIR"
+  for tool in curl docker awk; do
+    command -v "$tool" >/dev/null 2>&1 || { log refused "needs $tool on PATH"; exit 1; }
+  done
+  command -v sha256sum >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1 ||
+    { log refused "needs sha256sum or shasum on PATH"; exit 1; }
+  if ! docker info >/dev/null 2>&1; then
+    log skip "Docker is not running; the next trigger retries"
+    exit 0
+  fi
+  [ -f "$UPDATE_DIR/trust" ] || { log skip "update/trust is missing, so there is no release source; nothing changed"; exit "$EXIT_NO_RELEASE"; }
+  read_trust || { log refused "update/trust is missing or invalid; nothing changed"; exit 1; }
+  take_lock || { log skip "another update is running"; exit 0; }
+  STAGE="$(mktemp -d "$UPDATE_DIR/staging.XXXXXX")"
+  trap 'rm -rf "$STAGE" "$UPDATE_DIR/.lock"' EXIT
+
+  if [ -f "$STATE_DIR/in-progress" ]; then
+    from="$(sed -n 's/^from=//p' "$STATE_DIR/in-progress")"
+    log recover "the last update was interrupted; going back to ${from:-the files before the first install}"
+    rollback "$from" || exit 2
+    exit 1
+  fi
+
+  log start "checking $TRUST_FEED"
+  if ! fetch "$TRUST_FEED/latest/download/release.json" "$STAGE/release.json" ||
+    ! fetch "$TRUST_FEED/latest/download/release.json.bundle" "$STAGE/release.json.bundle"; then
+    log skip "could not reach the release feed; the next trigger retries"
+    exit "$EXIT_NO_RELEASE"
+  fi
+  verify_feed "$STAGE" || exit 1
+  REVOKED="$FEED_REVOKED"
+  current="$(current_version)"
+  [[ -z "$current" || "$current" =~ $CALVER ]] ||
+    { log refused "AWESOMIC_VERSION in .env is not a release version; nothing changed"; exit 1; }
+
+  if ! is_revoked "$FEED_VERSION" && { [ -z "$current" ] || newer "$FEED_VERSION" "$current"; }; then
+    # A source build has no version to roll back to and nothing to name its backup after.
+    if [ -z "$current" ] && grep -qE "^AWESOMIC_[A-Z_]+_IMAGE=$SOURCE_IMAGE_PREFIX/" "$PIN_FILE" 2>/dev/null; then
+      log refused "this Studio runs images built from source; to move to $FEED_VERSION, back up (docs/self-hosting.md § Backup), delete the AWESOMIC_*_IMAGE lines in .env and run ./awesomic update (./awesomic setup --build keeps building from source); nothing changed"
+      exit 1
+    fi
+    mkdir -p "$STAGE/files"
+    for tool in "${RELEASE_FILES[@]}"; do
+      fetch "$TRUST_FEED/download/v$FEED_VERSION/$tool" "$STAGE/files/$tool" ||
+        { log skip "could not download $tool; nothing changed"; exit 1; }
+    done
+    check_files "$STAGE" || exit 1
+    install_release "$STAGE" "$current" || status=$?
+    exit "$status"
+  fi
+  if [ -n "$current" ] && is_revoked "$current"; then
+    target="$(kept_fallback "$current")"
+    [ -n "$target" ] ||
+      { log refused "$current is revoked and no earlier good release is kept; waiting for a fixed release"; exit 1; }
+    log revoked "$current is revoked; going back to $target"
+    { verify_feed "$KEPT_DIR/$target" && check_files "$KEPT_DIR/$target"; } || exit 1
+    install_release "$KEPT_DIR/$target" "$current" || status=$?
+    exit "$status"
+  fi
+  log "done" "up to date on ${current:-nothing} (newest release $FEED_VERSION)"
+}
+
+# The daily trigger: systemd timer (04:00 + up to an hour of jitter, catch-up after boot),
+# launchd on macOS (04:MM and at login), else cron. No setting turns it off; the OS can.
+install_update_trigger() {
+  local minute
+  minute=$(($(od -An -N2 -tu2 /dev/urandom | tr -d ' ') % 60))
+  if [[ ! "$ROOT" =~ ^[A-Za-z0-9._/-]+$ ]]; then
+    echo "awesomic: automatic updates need an install path without spaces or symbols; run ./awesomic update daily yourself" >&2
+  elif [ "$(uname -s)" = Darwin ]; then
+    install_launchd_trigger "$minute"
+  elif command -v systemctl >/dev/null 2>&1 && systemctl "$(systemd_scope)" show-environment >/dev/null 2>&1; then
+    install_systemd_trigger
+  elif command -v crontab >/dev/null 2>&1; then
+    {
+      crontab -l 2>/dev/null | grep -v '# awesomic-update$' || true
+      echo "$minute 4 * * * cd $ROOT && PATH=$(trigger_path) ./awesomic update >/dev/null 2>&1 # awesomic-update"
+      echo "@reboot sleep 900; cd $ROOT && PATH=$(trigger_path) ./awesomic update >/dev/null 2>&1 # awesomic-update"
+    } | crontab -
+    echo "Automatic updates: cron, daily at 04:$(printf '%02d' "$minute") and after boot."
+  else
+    echo "awesomic: no systemd, launchd or cron found; run ./awesomic update daily yourself" >&2
+  fi
+}
+
+# Docker's directory for cron and launchd, whose own PATH is minimal.
+trigger_path() {
+  if [[ "$PATH" =~ ^[A-Za-z0-9._/:-]+$ ]]; then printf '%s' "$PATH"; else printf '%s' /usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin; fi
+}
+
+systemd_scope() { if [ "$(id -u)" = 0 ]; then echo --system; else echo --user; fi; }
+
+systemd_service_unit() {
+  cat <<EOF
+[Unit]
+Description=Awesomic automatic update (docs/self-hosting.md, Updates)
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=$ROOT
+ExecStart=$ROOT/awesomic update
+EOF
+}
+
+systemd_timer_unit() {
+  cat <<'EOF'
+[Unit]
+Description=Awesomic automatic update, daily at 04:00 and after boot
+
+[Timer]
+OnCalendar=*-*-* 04:00:00
+RandomizedDelaySec=3600
+Persistent=true
+OnBootSec=15min
+
+[Install]
+WantedBy=timers.target
+EOF
+}
+
+install_systemd_trigger() {
+  local scope dir
+  scope="$(systemd_scope)"
+  if [ "$scope" = --system ]; then dir=/etc/systemd/system; else dir="$HOME/.config/systemd/user"; fi
+  mkdir -p "$dir"
+  systemd_service_unit >"$dir/awesomic-update.service"
+  systemd_timer_unit >"$dir/awesomic-update.timer"
+  systemctl "$scope" daemon-reload
+  systemctl "$scope" enable --now awesomic-update.timer >/dev/null 2>&1 ||
+    { echo "awesomic: could not enable awesomic-update.timer; run ./awesomic update daily yourself" >&2; return 0; }
+  if [ "$scope" = --user ] && ! loginctl enable-linger "$(id -un)" >/dev/null 2>&1; then
+    echo "awesomic: updates run only while you are logged in (loginctl enable-linger was refused)" >&2
+  fi
+  echo "Automatic updates: systemd timer awesomic-update.timer, daily at 04:00 and after boot."
+}
+
+install_launchd_trigger() {
+  local plist="$HOME/Library/LaunchAgents/com.awesomic.update.plist"
+  mkdir -p "${plist%/*}"
+  cat >"$plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.awesomic.update</string>
+  <key>ProgramArguments</key><array><string>$ROOT/awesomic</string><string>update</string></array>
+  <key>WorkingDirectory</key><string>$ROOT</string>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>$(trigger_path)</string></dict>
+  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>4</integer><key>Minute</key><integer>$1</integer></dict>
+  <key>RunAtLoad</key><true/>
+</dict>
+</plist>
+EOF
+  launchctl unload "$plist" >/dev/null 2>&1 || true
+  launchctl load -w "$plist" >/dev/null 2>&1 ||
+    { echo "awesomic: could not load $plist; run ./awesomic update daily yourself" >&2; return 0; }
+  echo "Automatic updates: launchd, daily at 04:$(printf '%02d' "$1") and at login."
+}
+
+case "${1:-}" in
+  setup) shift; setup "$@" ;;
+  update) shift; update "$@" ;;
+  -h | --help | help | "") usage ;;
+  *) usage_error "unknown command: $1" ;;
+esac

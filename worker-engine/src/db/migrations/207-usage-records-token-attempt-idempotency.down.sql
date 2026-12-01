@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS idx_usage_records_token_message_attempt;

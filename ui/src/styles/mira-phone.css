@@ -1,0 +1,344 @@
+/*
+ * Mira on a phone. The preset is sized for a cursor: 28px buttons, 12px type,
+ * 28px menu rows. On a phone those read as fine print and miss under a thumb,
+ * so the same markers step up here — size, type and hit area only; colour,
+ * radius and font stay Mira's.
+ *
+ * The query is the shell's phone predicate (`components/ui/use-mobile`), kept
+ * in step with the `phone` variant in index.css, so desktop never matches.
+ *
+ * These rules are unlayered on purpose, like mira.css itself: they have to
+ * outrank the preset they resize. A call site that pins a size with `!` keeps
+ * it, exactly as it does against the preset on desktop.
+ */
+@media (max-width: 767px), (max-height: 500px) and (max-width: 1024px) {
+  .style-mira {
+    /* MARK: Button */
+    .cn-button-size-xs:not(.cn-input-group-button) {
+      @apply h-6 px-2.5 text-xs;
+    }
+
+    .cn-button-size-sm:not(.cn-button-variant-link, .cn-button-variant-link-inline, .cn-button-variant-list-row, .cn-input-group-button) {
+      @apply h-9 gap-1.5 px-3 has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 [&_svg:not([class*='size-'])]:size-4;
+    }
+
+    .cn-button-size-default:not(.cn-button-variant-link, .cn-button-variant-link-inline, .cn-button-variant-list-row, .cn-input-group-button) {
+      @apply h-10 gap-1.5 px-3.5 has-data-[icon=inline-end]:pr-3 has-data-[icon=inline-start]:pl-3 [&_svg:not([class*='size-'])]:size-4;
+    }
+
+    .cn-button-size-lg:not(.cn-button-variant-link, .cn-button-variant-link-inline, .cn-button-variant-list-row, .cn-input-group-button) {
+      @apply h-11 gap-2 px-4 has-data-[icon=inline-end]:pr-3.5 has-data-[icon=inline-start]:pl-3.5 [&_svg:not([class*='size-'])]:size-4.5;
+    }
+
+    .cn-button-size-sm,
+    .cn-button-size-default,
+    .cn-button-size-lg {
+      @apply text-sm;
+    }
+
+    /* A list row keeps its list's type on the phone (declared after the sizes' text-sm). */
+    .cn-button-variant-list-row {
+      @apply text-base;
+    }
+
+    .cn-button-size-icon-xs:not(.cn-input-group-button) {
+      @apply size-6 [&_svg:not([class*='size-'])]:size-3;
+    }
+
+    .cn-button-size-icon-sm:not(.cn-input-group-button) {
+      @apply size-9 [&_svg:not([class*='size-'])]:size-4;
+    }
+
+    .cn-button-size-icon:not(.cn-input-group-button) {
+      @apply size-10 [&_svg:not([class*='size-'])]:size-4.5;
+    }
+
+    .cn-button-size-icon-lg:not(.cn-input-group-button) {
+      @apply size-11 [&_svg:not([class*='size-'])]:size-5;
+    }
+
+    /* MARK: Input */
+    .cn-input {
+      @apply h-10 px-3 text-base file:h-7 file:text-sm;
+    }
+
+    .cn-textarea {
+      @apply px-3 py-2.5 text-base;
+    }
+
+    .cn-input-group {
+      @apply min-h-10;
+    }
+
+    .cn-input-group-input {
+      @apply h-full;
+    }
+
+    .cn-input-group-addon {
+      @apply text-sm [&>svg:not([class*='size-'])]:size-4;
+    }
+
+    .cn-input-group-button-size-xs {
+      @apply h-7 px-2;
+    }
+
+    .cn-input-group-button-size-icon-xs {
+      @apply size-7;
+    }
+
+    .cn-input-group-button-size-icon-sm {
+      @apply size-8;
+    }
+
+    /* MARK: Select */
+    .cn-select-trigger {
+      @apply gap-2 px-3 text-base data-[size=default]:h-10 data-[size=sm]:h-9 data-[size=sm]:text-sm [&_svg:not([class*='size-'])]:size-4;
+    }
+
+    .cn-select-trigger-icon {
+      @apply size-4;
+    }
+
+    .cn-select-content {
+      @apply min-w-44;
+    }
+
+    .cn-select-item {
+      @apply min-h-11 gap-3 py-2 pr-10 pl-3 text-base [&_svg:not([class*='size-'])]:size-4;
+    }
+
+    .cn-select-item-indicator {
+      @apply right-3;
+    }
+
+    .cn-select-label {
+      @apply px-3 py-2;
+    }
+
+    /* MARK: Dropdown Menu */
+    .cn-dropdown-menu-content,
+    .cn-dropdown-menu-sub-content {
+      @apply max-w-(--radix-dropdown-menu-content-available-width) min-w-44;
+    }
+
+    .cn-dropdown-menu-item,
+    .cn-dropdown-menu-sub-trigger {
+      @apply min-h-11 gap-3 px-3 py-2 text-base data-[inset]:pl-10 [&_svg:not([class*='size-'])]:size-4.5;
+    }
+
+    .cn-dropdown-menu-checkbox-item,
+    .cn-dropdown-menu-radio-item {
+      @apply min-h-11 gap-3 py-2 pr-10 pl-3 text-base data-[inset]:pl-10 [&_svg:not([class*='size-'])]:size-4.5;
+    }
+
+    .cn-dropdown-menu-item-indicator {
+      @apply right-3;
+    }
+
+    .cn-dropdown-menu-label {
+      @apply px-3 py-2 text-sm data-[inset]:pl-10;
+    }
+
+    .cn-dropdown-menu-shortcut {
+      @apply text-xs;
+    }
+
+    /* MARK: Context Menu */
+    .cn-context-menu-content,
+    .cn-context-menu-sub-content {
+      @apply max-w-(--radix-context-menu-content-available-width) min-w-44;
+    }
+
+    .cn-context-menu-item,
+    .cn-context-menu-sub-trigger {
+      @apply min-h-11 gap-3 px-3 py-2 text-base data-[inset]:pl-10 [&_svg:not([class*='size-'])]:size-4.5;
+    }
+
+    .cn-context-menu-radio-item {
+      @apply min-h-11 gap-3 py-2 pr-10 pl-3 text-base data-[inset]:pl-10 [&_svg:not([class*='size-'])]:size-4.5;
+    }
+
+    .cn-context-menu-item-indicator {
+      @apply right-3;
+    }
+
+    /* MARK: Tabs */
+    .cn-tabs-trigger {
+      @apply text-sm;
+    }
+
+    .cn-tabs-list[data-trend-categories] {
+      @apply h-10;
+    }
+
+    .cn-tabs-list[data-trend-categories] .cn-tabs-trigger {
+      @apply h-8 px-3 text-sm;
+    }
+
+    /* MARK: Toggle */
+    .cn-toggle {
+      @apply text-sm;
+    }
+
+    .cn-toggle-size-default {
+      @apply h-10 min-w-10 px-3;
+    }
+
+    .cn-toggle-size-sm {
+      @apply h-9 min-w-9 px-2.5 text-sm [&_svg:not([class*='size-'])]:size-4;
+    }
+
+    .cn-toggle-size-lg {
+      @apply h-11 min-w-11 px-3.5;
+    }
+
+    /* MARK: Switch, Checkbox, Radio */
+    [data-slot="switch"][data-size="default"] {
+      @apply h-6 w-10;
+    }
+
+    [data-slot="switch"][data-size="default"] [data-slot="switch-thumb"] {
+      @apply size-5;
+    }
+
+    [data-slot="switch"][data-size="sm"] {
+      @apply h-5 w-8;
+    }
+
+    [data-slot="switch"][data-size="sm"] [data-slot="switch-thumb"] {
+      @apply size-4;
+    }
+
+    [data-slot="checkbox"],
+    [data-slot="radio-group-item"] {
+      @apply size-5;
+    }
+
+    [data-slot="checkbox-indicator"] > svg {
+      @apply size-4;
+    }
+
+    /* MARK: Dialog, Alert Dialog, Drawer */
+    .cn-dialog-content,
+    .cn-alert-dialog-content {
+      @apply gap-5 p-5 text-sm;
+    }
+
+    .cn-dialog-close {
+      @apply top-3 right-3;
+    }
+
+    .cn-dialog-title,
+    .cn-alert-dialog-title,
+    .cn-drawer-title {
+      @apply text-base;
+    }
+
+    .cn-dialog-description,
+    .cn-alert-dialog-description,
+    .cn-drawer-description {
+      @apply text-sm;
+    }
+
+    .cn-drawer-content {
+      @apply text-sm;
+    }
+
+    .cn-drawer-footer {
+      padding-bottom: max(1rem, var(--app-inset-bottom));
+    }
+
+    /* MARK: Popover */
+    .cn-popover-content,
+    .cn-popover-header {
+      @apply text-sm;
+    }
+
+    .cn-popover-title {
+      @apply text-base;
+    }
+
+    /* MARK: Card, Item, Field, Label */
+    .cn-card,
+    .cn-card-description,
+    .cn-item,
+    .cn-item-description {
+      @apply text-sm;
+    }
+
+    .cn-card-title {
+      @apply text-base;
+    }
+
+    .cn-label,
+    .cn-field-title,
+    .cn-field-description,
+    .cn-field-error,
+    .cn-field-legend {
+      @apply text-sm;
+    }
+  }
+}
+
+/*
+ * Hit areas. Where a control keeps a visual size under 44px, an invisible
+ * `::after` grows its target to 44px (36px for the xs sizes, which sit inside
+ * inputs and chips where a larger target would swallow taps meant for the
+ * text beside it). Layered rather than unlayered so a call site that already
+ * draws its own `after:` or positions the control wins outright.
+ */
+@layer components {
+  @media (max-width: 767px), (max-height: 500px) and (max-width: 1024px) {
+    .style-mira {
+      /* A dialog never grows past the screen, the phone twin of mira-touch.css:
+       * the preset centres it with a transform, so one taller than a short
+       * screen (a phone held sideways is 393-440px tall, the iPhone Duo's cover
+       * screen 466px) would lose its title off the top and its primary button
+       * off the bottom with nothing to scroll. Capped, it scrolls inside
+       * instead. `100%` follows the layout viewport when an installed app
+       * shrinks it for the keyboard; `dvh` covers Safari's own toolbars. A dialog
+       * that fits is untouched, and a call site's own cap still decides. */
+      .cn-dialog-content,
+      .cn-alert-dialog-content {
+        max-height: min(
+          calc(100dvh - 2rem - var(--app-inset-top) - var(--app-inset-bottom)),
+          calc(100% - 2rem - var(--app-inset-top) - var(--app-inset-bottom))
+        );
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+
+      .cn-button,
+      .cn-toggle,
+      [data-slot="switch"],
+      [data-slot="checkbox"],
+      [data-slot="radio-group-item"] {
+        --hit-target: 2.75rem;
+        position: relative;
+      }
+
+      .cn-button-size-xs,
+      .cn-button-size-icon-xs,
+      .cn-input-group-button {
+        --hit-target: 2.25rem;
+      }
+
+      .cn-button::after,
+      .cn-toggle::after,
+      [data-slot="switch"]::after,
+      [data-slot="checkbox"]::after,
+      [data-slot="radio-group-item"]::after {
+        content: "";
+        position: absolute;
+        inset: min(0px, calc((100% - var(--hit-target)) / 2));
+      }
+
+      .cn-tabs-trigger::after {
+        content: "";
+        position: absolute;
+        inset-inline: 0;
+        inset-block: min(0px, calc((100% - 2.75rem) / 2));
+      }
+    }
+  }
+}

@@ -1,0 +1,6 @@
+# Dev-only overrides — automatically merged by `docker compose up`.
+# Enables --watch for hot-reload during local development.
+# Do NOT use in production — restarts kill in-flight runs (see AGENTS.md).
+services:
+  worker:
+    command: ["bun", "--watch", "src/main.ts"]

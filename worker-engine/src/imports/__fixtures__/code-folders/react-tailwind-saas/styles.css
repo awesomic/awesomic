@@ -1,0 +1,4 @@
+.container { max-width: 1280px; margin: 0 auto; }
+@media (min-width: 768px) { .hero { padding: 64px; } }
+@media (min-width: 1024px) { .hero { padding: 120px; } }
+.btn { background: #2563eb; color: #ffffff; padding: 16px 24px; }

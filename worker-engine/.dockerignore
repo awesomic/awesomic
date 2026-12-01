@@ -1,0 +1,7 @@
+node_modules
+.git
+*.md
+artifacts/
+# Test-only env fixtures. Bun reads .env.test when NODE_ENV=test, which the
+# runtime image never is, so shipping it would only plant a fake key in prod.
+.env.test

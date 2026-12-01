@@ -1,0 +1,2 @@
+ALTER TABLE projects
+  ADD COLUMN IF NOT EXISTS workspace_model_enabled BOOLEAN NOT NULL DEFAULT FALSE;

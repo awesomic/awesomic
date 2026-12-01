@@ -1,0 +1,4 @@
+{
+  "kind": "image_output_directory",
+  "output_dir": "artifacts/deploys/images"
+}

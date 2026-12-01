@@ -1,0 +1,7 @@
+{
+  "slug": "crm-dashboard",
+  "name": "CRM dashboard — sales pipeline",
+  "kind": "dashboard",
+  "tags": ["crm", "sales", "pipeline", "dashboard", "kanban", "leads"],
+  "description": "Sales-focused CRM dashboard with pipeline kanban, recent activity, and contact list."
+}

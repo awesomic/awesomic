@@ -1,0 +1,201 @@
+@keyframes onb-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes onb-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+
+@keyframes onb-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+@keyframes onb-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes onb-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes onb-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes onb-reveal-x {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+@keyframes onb-flash {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  80% {
+    opacity: 1;
+  }
+}
+
+@keyframes onb-press {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 transparent;
+  }
+  40% {
+    transform: scale(0.94);
+    box-shadow: 0 0 0 4px rgb(0 0 0 / 0.12);
+  }
+}
+
+@keyframes onb-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-120%);
+  }
+}
+
+@keyframes onb-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.onb-rise {
+  animation: onb-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.onb-slide-in-right {
+  animation: onb-slide-in-right 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.onb-pop {
+  animation: onb-pop 360ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+.onb-fade {
+  animation: onb-fade 360ms ease-out both;
+}
+
+.onb-fade-out {
+  animation: onb-fade-out 300ms ease-out both;
+}
+
+.onb-grow-y {
+  transform-origin: top;
+  animation: onb-grow-y 600ms ease-in-out both;
+}
+
+.onb-reveal-x {
+  animation: onb-reveal-x 700ms steps(24, end) both;
+}
+
+.onb-flash {
+  animation: onb-flash 900ms ease-in-out both;
+}
+
+.onb-press {
+  animation: onb-press 360ms ease-in-out both;
+}
+
+.onb-drop {
+  animation: onb-drop 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.onb-marquee {
+  animation: onb-marquee 50s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onb-rise,
+  .onb-slide-in-right,
+  .onb-pop,
+  .onb-fade,
+  .onb-grow-y,
+  .onb-reveal-x,
+  .onb-press,
+  .onb-drop,
+  .onb-marquee {
+    animation: none;
+  }
+
+  .onb-flash,
+  .onb-fade-out {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+@keyframes onb-unflash {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  15%,
+  80% {
+    opacity: 0;
+  }
+}
+
+@keyframes onb-reveal-y {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+}
+
+.onb-unflash {
+  animation: onb-unflash 900ms ease-in-out both;
+}
+
+.onb-reveal-y {
+  animation: onb-reveal-y 600ms ease-in-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onb-unflash,
+  .onb-reveal-y {
+    animation: none;
+  }
+}
+
+@keyframes onb-draw-down {
+  from {
+    height: 0;
+  }
+}
+
+.onb-draw-down {
+  animation: onb-draw-down 1800ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 12px), transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .onb-draw-down {
+    animation: none;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+}
+
+.onb-phone-scale {
+  font-size: 8.75px;
+}

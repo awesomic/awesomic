@@ -1,0 +1,154 @@
+# Awesomic on your own laptop or server: one compose file for both (docs/self-hosting.md).
+# Start with `./awesomic setup`. It fills the "generate once" block of worker-engine/.env,
+# installs the newest signed release (or, when there is none, builds from this checkout with
+# docker-compose.build.yml) and starts this file. Every setting lives in
+# worker-engine/.env. The only substitutions are the release image pins (repository@digest)
+# that `./awesomic update` writes to the project .env, and AWESOMIC_HTTP_PORT /
+# AWESOMIC_HTTPS_PORT (the host ports, 80 and 443 by default; set them in the shell or in a
+# .env next to this file). Every other image is pinned by digest below. Building from source
+# instead: docker-compose.build.yml. Only Caddy publishes ports.
+# Never run `docker compose down -v`: it deletes the database and every project file.
+name: awesomic
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  caddy:
+    image: caddy:2.11-alpine@sha256:d8542f48d34a9cf4e4c11a478865229840e87e4c96ea3f439101f31a5d35f75f
+    ports:
+      - "${AWESOMIC_HTTP_PORT:-80}:80"
+      - "${AWESOMIC_HTTPS_PORT:-443}:443"
+    # APP_HOST and SITES_BASE_DOMAIN pick the hosts Caddyfile.selfhost serves.
+    env_file: ./worker-engine/.env
+    environment:
+      STUDIO_DOCS_ROOT: /srv/studio-docs
+    volumes:
+      - ./Caddyfile.selfhost:/etc/caddy/Caddyfile:ro
+      - ui_dist:/projects/somic:ro
+      - ./ui/public:/srv/studio-docs:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      ui:
+        condition: service_completed_successfully
+      worker:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+  # One-shot: copies the built app into ui_dist for Caddy, then exits.
+  ui:
+    # The three release images stay empty until `./awesomic update` pins them, so Compose
+    # refuses to start instead of pulling an unverified image.
+    image: ${AWESOMIC_UI_IMAGE:-}
+    volumes:
+      - ui_dist:/output
+    logging: *logging
+
+  worker:
+    image: ${AWESOMIC_WORKER_IMAGE:-}
+    # Each chat runs as its own Linux user, so the worker is root in its container with only
+    # the eight capabilities switching users needs (no SYS_ADMIN, no privileged mode). Chats
+    # run with none. Same block as the worker in docker-compose.yml.
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, FSETID, KILL, SETGID, SETUID, SETPCAP]
+    security_opt: ["no-new-privileges:true"]
+    expose:
+      - "3000"
+    env_file: ./worker-engine/.env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      # Chats that run at the same time on this machine.
+      WORKER_CONCURRENCY: "4"
+      SKIP_IMAGEGEN_PROBE: "1"
+      PPTX_SIDECAR_URL: http://pptx-sidecar:8000
+      # Daily logs/worker-<date>.jsonl files on the host (docs/self-hosting.md § Logs).
+      LOG_DIR: /app/logs
+    volumes:
+      # A Linux-native named volume: chat confinement needs real numeric owners and Landlock.
+      - worker_artifacts:/app/worker-engine/artifacts
+      - ./logs:/app/logs
+    # Running chats get up to ten minutes to finish when the worker stops or updates.
+    stop_grace_period: 670s
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    depends_on:
+      redis:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+  # PDF/PPTX export. No auth and no published port: only the worker reaches it.
+  pptx-sidecar:
+    image: ${AWESOMIC_PPTX_SIDECAR_IMAGE:-}
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+    restart: unless-stopped
+    logging: *logging
+
+  redis:
+    image: redis:7.4-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
+    # Chats share the worker's network, so Redis always has the generated password.
+    env_file: ./worker-engine/.env
+    command:
+      - sh
+      - -c
+      - >-
+        [ -n "$$REDIS_PASSWORD" ] || { echo "REDIS_PASSWORD is empty: run ./awesomic setup" >&2; exit 1; };
+        exec redis-server --requirepass "$$REDIS_PASSWORD" --save 60 1 --maxmemory-policy noeviction
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    logging: *logging
+
+  postgres:
+    # pgvector/pgvector:pg16 = postgres:16 + pgvector (template embeddings need it).
+    image: pgvector/pgvector:pg16@sha256:7b822b0aac60967beb1ea5e576b8602c94c300a157d187f385ae3e0da199b90a
+    # POSTGRES_PASSWORD comes from the generated block of worker-engine/.env.
+    env_file: ./worker-engine/.env
+    environment:
+      POSTGRES_DB: worker_engine
+      POSTGRES_USER: worker
+    shm_size: 256m
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U worker -d worker_engine"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  pgdata:
+  redis:
+  worker_artifacts:
+  caddy_data:
+  caddy_config:
+  ui_dist:

@@ -1,0 +1,2 @@
+
+DROP TABLE IF EXISTS runtime_tokens CASCADE;

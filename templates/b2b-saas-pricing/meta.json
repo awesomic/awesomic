@@ -1,0 +1,7 @@
+{
+  "slug": "b2b-saas-pricing",
+  "name": "B2B SaaS pricing — three-tier",
+  "kind": "pricing",
+  "tags": ["saas", "pricing", "subscription", "tiers", "b2b", "enterprise"],
+  "description": "Three-tier SaaS pricing page (Starter / Pro / Enterprise) with feature comparison and FAQ."
+}

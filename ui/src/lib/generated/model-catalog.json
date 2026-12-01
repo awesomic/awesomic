@@ -1,0 +1,561 @@
+{
+  "catalogRevision": "2026-11-25+be2132e0954a",
+  "models": [
+    {
+      "id": "claude-fable-5",
+      "displayName": "Fable 5",
+      "provider": "claude",
+      "selectable": false,
+      "successor": "claude-fable-5-2",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1000000
+    },
+    {
+      "id": "claude-fable-5-1",
+      "displayName": "Fable 5.1",
+      "provider": "claude",
+      "selectable": false,
+      "successor": "claude-fable-5-2",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1000000
+    },
+    {
+      "id": "claude-fable-5-2",
+      "displayName": "Fable 5.2",
+      "provider": "claude",
+      "selectable": true,
+      "successor": null,
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1000000
+    },
+    {
+      "id": "claude-haiku-4-5",
+      "displayName": "Haiku 4.5",
+      "provider": "claude",
+      "selectable": false,
+      "successor": "claude-haiku-5-5",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 200000
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "displayName": "Haiku 5.5",
+      "provider": "claude",
+      "selectable": true,
+      "successor": null,
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1000000
+    },
+    {
+      "id": "claude-opus-4-8[1m]",
+      "displayName": "Opus 4.8 1M",
+      "provider": "claude",
+      "selectable": false,
+      "successor": null,
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1000000
+    },
+    {
+      "id": "claude-opus-5",
+      "displayName": "Opus 5",
+      "provider": "claude",
+      "selectable": false,
+      "successor": "claude-opus-5-5",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1000000
+    },
+    {
+      "id": "claude-opus-5-5",
+      "displayName": "Opus 5.5",
+      "provider": "claude",
+      "selectable": true,
+      "successor": null,
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1000000
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "displayName": "Sonnet 4.6",
+      "provider": "claude",
+      "selectable": false,
+      "successor": null,
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1000000
+    },
+    {
+      "id": "claude-sonnet-5",
+      "displayName": "Sonnet 5",
+      "provider": "claude",
+      "selectable": false,
+      "successor": "claude-sonnet-5-5",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1000000
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "displayName": "Sonnet 5.5",
+      "provider": "claude",
+      "selectable": true,
+      "successor": null,
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1000000
+    },
+    {
+      "id": "cursor/claude-fable-5-high",
+      "displayName": "Cursor Fable 5 High",
+      "provider": "cursor",
+      "selectable": true,
+      "successor": null,
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": "high",
+      "contextTokens": 1000000
+    },
+    {
+      "id": "cursor/claude-opus-4-8-high",
+      "displayName": "Cursor Opus 4.8 High",
+      "provider": "cursor",
+      "selectable": true,
+      "successor": null,
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": "high",
+      "contextTokens": 1000000
+    },
+    {
+      "id": "cursor/claude-opus-5-high",
+      "displayName": "Cursor Opus 5 High",
+      "provider": "cursor",
+      "selectable": true,
+      "successor": null,
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": "high",
+      "contextTokens": 1000000
+    },
+    {
+      "id": "cursor/claude-sonnet-5-high",
+      "displayName": "Cursor Sonnet 5 High",
+      "provider": "cursor",
+      "selectable": true,
+      "successor": null,
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": "high",
+      "contextTokens": 1000000
+    },
+    {
+      "id": "cursor/composer-2.5",
+      "displayName": "Composer 2.5",
+      "provider": "cursor",
+      "selectable": true,
+      "successor": null,
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 200000
+    },
+    {
+      "id": "cursor/cursor-grok-4.6-high",
+      "displayName": "Grok 4.6",
+      "provider": "cursor",
+      "selectable": true,
+      "successor": null,
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": "high",
+      "contextTokens": 500000
+    },
+    {
+      "id": "cursor/gemini-3.1-pro",
+      "displayName": "Gemini 3.1 Pro",
+      "provider": "cursor",
+      "selectable": true,
+      "successor": null,
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1000000
+    },
+    {
+      "id": "cursor/gemini-3.7-flash-high",
+      "displayName": "Gemini 3.7 Flash",
+      "provider": "cursor",
+      "selectable": false,
+      "successor": "cursor/gemini-3.8-flash-high",
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": "high",
+      "contextTokens": 1048576
+    },
+    {
+      "id": "cursor/gemini-3.8-flash-high",
+      "displayName": "Gemini 3.8 Flash",
+      "provider": "cursor",
+      "selectable": true,
+      "successor": null,
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": "high",
+      "contextTokens": 1048576
+    },
+    {
+      "id": "cursor/glm-5.2-high",
+      "displayName": "Cursor GLM 5.2 High",
+      "provider": "cursor",
+      "selectable": true,
+      "successor": null,
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": "high",
+      "contextTokens": 1000000
+    },
+    {
+      "id": "cursor/glm-5.2-max",
+      "displayName": "GLM 5.2 Max",
+      "provider": "cursor",
+      "selectable": true,
+      "successor": null,
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": "xhigh",
+      "contextTokens": 1000000
+    },
+    {
+      "id": "cursor/gpt-5.3-codex",
+      "displayName": "Cursor Codex Spark 5.3",
+      "provider": "cursor",
+      "selectable": true,
+      "successor": null,
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 400000
+    },
+    {
+      "id": "cursor/gpt-5.5-high",
+      "displayName": "Cursor GPT-5.5 High",
+      "provider": "cursor",
+      "selectable": true,
+      "successor": null,
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": "high",
+      "contextTokens": 1050000
+    },
+    {
+      "id": "cursor/gpt-5.6-luna-high",
+      "displayName": "Cursor GPT-5.6 Luna High",
+      "provider": "cursor",
+      "selectable": true,
+      "successor": null,
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": "high",
+      "contextTokens": 1050000
+    },
+    {
+      "id": "cursor/gpt-5.6-sol-high",
+      "displayName": "Cursor GPT-5.6 Sol High",
+      "provider": "cursor",
+      "selectable": true,
+      "successor": null,
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": "high",
+      "contextTokens": 1050000
+    },
+    {
+      "id": "cursor/gpt-5.6-terra-high",
+      "displayName": "Cursor GPT-5.6 Terra High",
+      "provider": "cursor",
+      "selectable": true,
+      "successor": null,
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": "high",
+      "contextTokens": 1050000
+    },
+    {
+      "id": "cursor/grok-4.7-high",
+      "displayName": "Grok 4.7",
+      "provider": "cursor",
+      "selectable": true,
+      "successor": null,
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": "high",
+      "contextTokens": 256000
+    },
+    {
+      "id": "cursor/kimi-k3-high",
+      "displayName": "Cursor Kimi K3 High",
+      "provider": "cursor",
+      "selectable": true,
+      "successor": null,
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": "high",
+      "contextTokens": 1048576
+    },
+    {
+      "id": "gpt-5.3-codex",
+      "displayName": "Codex Spark 5.3",
+      "provider": "codex",
+      "selectable": false,
+      "successor": "gpt-6-luna",
+      "efforts": [],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 400000
+    },
+    {
+      "id": "gpt-5.5",
+      "displayName": "GPT-5.5",
+      "provider": "codex",
+      "selectable": false,
+      "successor": "gpt-6.1-sol",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1050000
+    },
+    {
+      "id": "gpt-5.6-luna",
+      "displayName": "GPT-5.6 Luna",
+      "provider": "codex",
+      "selectable": false,
+      "successor": "gpt-6-luna",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1050000
+    },
+    {
+      "id": "gpt-5.6-sol",
+      "displayName": "GPT-5.6 Sol",
+      "provider": "codex",
+      "selectable": false,
+      "successor": "gpt-6.1-sol",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1050000
+    },
+    {
+      "id": "gpt-5.6-terra",
+      "displayName": "GPT-5.6 Terra",
+      "provider": "codex",
+      "selectable": false,
+      "successor": "gpt-6.1-terra",
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1050000
+    },
+    {
+      "id": "gpt-6-astra",
+      "displayName": "GPT-6 Astra",
+      "provider": "codex",
+      "selectable": true,
+      "successor": null,
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1050000
+    },
+    {
+      "id": "gpt-6-luna",
+      "displayName": "GPT-6 Luna",
+      "provider": "codex",
+      "selectable": true,
+      "successor": null,
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1050000
+    },
+    {
+      "id": "gpt-6.1-sol",
+      "displayName": "GPT-6.1 Sol",
+      "provider": "codex",
+      "selectable": true,
+      "successor": null,
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1050000
+    },
+    {
+      "id": "gpt-6.1-terra",
+      "displayName": "GPT-6.1 Terra",
+      "provider": "codex",
+      "selectable": true,
+      "successor": null,
+      "efforts": [
+        "low",
+        "medium",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1050000
+    },
+    {
+      "id": "moonshotai/kimi-k3",
+      "displayName": "Kimi K3",
+      "provider": "opencode",
+      "selectable": true,
+      "successor": null,
+      "efforts": [],
+      "fixedEffort": "xhigh",
+      "encodedEffort": null,
+      "contextTokens": 1048576
+    },
+    {
+      "id": "z-ai/glm-5.2",
+      "displayName": "GLM 5.2",
+      "provider": "opencode",
+      "selectable": false,
+      "successor": "z-ai/glm-5.3",
+      "efforts": [
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1000000
+    },
+    {
+      "id": "z-ai/glm-5.3",
+      "displayName": "GLM 5.3",
+      "provider": "opencode",
+      "selectable": true,
+      "successor": null,
+      "efforts": [
+        "low",
+        "high",
+        "xhigh"
+      ],
+      "fixedEffort": null,
+      "encodedEffort": null,
+      "contextTokens": 1048576
+    }
+  ],
+  "sequentialRetirements": {
+    "claude-fable-5": "claude-fable-5-1"
+  }
+}

@@ -1,0 +1,3 @@
+DROP TRIGGER IF EXISTS trg_agent_session_file_shares_updated_at ON agent_session_file_shares;
+DROP INDEX IF EXISTS idx_agent_session_file_shares_public;
+DROP TABLE IF EXISTS agent_session_file_shares;

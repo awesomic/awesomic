@@ -1,0 +1,5 @@
+{
+  "name": "saas-landing",
+  "dependencies": { "react": "^18", "next": "^14" },
+  "devDependencies": { "tailwindcss": "^3" }
+}

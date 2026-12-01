@@ -1,0 +1,25 @@
+# Awesomic Docs
+
+> Public capability documentation for Awesomic.
+
+Use one relevant raw page at a time:
+
+- [What is Awesomic?](/docs/raw/capabilities/what-is-studio.md): Awesomic is a project-based AI workspace where you describe what you need in a prompt box, work with an agent in chat, review generated files and previews, and iterate with follow-up messages. Outputs depend on the request.
+- [Start your first generation](/docs/raw/capabilities/first-generation.md): Carry or enter a brief in the signed-in prompt box, confirm an editable project and model, then press Send. Studio opens the task chat after the task starts and reports progress, files, previews, and errors as they arrive.
+- [How the agent works](/docs/raw/capabilities/how-the-agent-works.md): Each request becomes a task with a chat history. The agent chooses from the capabilities available on that turn, may hand work to focused specialists, and records progress and tool results in the same task.
+- [Add brand context](/docs/raw/capabilities/brand-context.md): Give Studio the visual rules, references, assets, and copy constraints that should remain consistent across generated work.
+- [Create a landing page](/docs/raw/capabilities/create-landing-page.md): Open New task, choose the Landing page suggestion or write your own brief, confirm the project and model, and press Send. Review the task chat and generated outputs, then iterate with follow-up messages. HTML is not guaranteed.
+- [Create a presentation deck](/docs/raw/capabilities/create-presentation-deck.md): Ask Studio for a presentation with an audience, purpose, structure, and visual direction, then review the generated deck and request revisions.
+- [Create a web app](/docs/raw/capabilities/create-web-app.md): Describe the users, workflows, data boundaries, and desired interface so Studio can create and validate a working web application in the project.
+- [Create a video](/docs/raw/capabilities/create-video.md): Ask Studio for a video with a goal, format, duration range, assets, and visual direction, then review the generated result and request changes.
+- [Publish a Studio site](/docs/raw/capabilities/publish-sites.md): Studio may publish a generated main-page HTML file, such as index.html or another HTML file at the top level of project files, to the Studio-provided managed free site after the file is saved to the project. You can also publish a complete framework output folder such as `out`, `dist`, or `build`, or publish and republish selected HTML from an HTML preview or project Settings.
+- [Sharing and guest access](/docs/raw/capabilities/sharing-and-guest-access.md): Share supported project or output links with the intended audience while keeping editing, commenting, and private project access separate.
+- [Skills](/docs/raw/capabilities/skills.md): Skills give the Studio agent task-specific instructions and workflows. The agent chooses relevant skills for the request, and you can add skills for just yourself, a project you can edit, or, as a team admin, the whole team from Explore.
+- [Apps, tools, and the MCP API](/docs/raw/capabilities/apps-and-tools.md): Apps and tools connect Studio tasks to approved external capabilities. Install, permission, and sign-in requirements remain specific to each connection. Your own AI tools, such as VS Code or ChatGPT, can also use Studio through its MCP API from Connect agents.
+- [Scheduled runs](/docs/raw/capabilities/scheduled-runs.md): Ask the Studio agent in chat to run a prompt later or on a recurring cadence. Each run continues the schedule's own chat, and you review executions and their results from Scheduled.
+- [Write an effective brief](/docs/raw/capabilities/writing-effective-briefs.md): A useful Studio brief names the outcome, audience, source material, constraints, required states, and how the result will be judged.
+- [Landing-page prompt patterns](/docs/raw/capabilities/landing-page-prompt-patterns.md): Strong landing-page prompts combine the offer, audience, proof, conversion goal, brand direction, required sections, and responsive behavior.
+- [Generation failed or is stuck](/docs/raw/capabilities/generation-failed-or-stuck.md): Use the task status and error message to distinguish waiting, temporary connection loss, blocked input, account limits, and a failed turn before retrying.
+- [Capabilities, models, and limits](/docs/raw/capabilities/capabilities-models-and-limits.md): The agent chooses capabilities for the task while the chosen model, account access, context, tools, and runtime determine the available execution envelope.
+
+Structured public capability data: /docs/capabilities.json

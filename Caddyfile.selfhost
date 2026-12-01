@@ -1,0 +1,205 @@
+# Awesomic self-host proxy. docker-compose.selfhost.yml mounts this file; docs/self-hosting.md
+# explains every setting. Caddy reads APP_HOST and SITES_BASE_DOMAIN from worker-engine/.env.
+#
+#   APP_HOST unset                      plain HTTP on port 80 for http://localhost (a laptop)
+#   APP_HOST=studio.example.com         automatic HTTPS for that name (its DNS points at this host)
+#   SITES_BASE_DOMAIN=example-sites.com published sites at http://<slug>.example-sites.com
+#                                       (wildcard DNS; laptop default: http://<slug>.localhost)
+#
+# Private use on a public host: enable the allowlist at the top of the app site below.
+
+(docs_security_headers) {
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'sha256-Qgiao2Dw5I63j7hu+rrST6Yj7RUa8joBQWuCFccnnv0='; style-src 'self'; connect-src 'none'; img-src 'none'; font-src 'none'; form-action 'none'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'none'"
+		Referrer-Policy "no-referrer"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		X-Robots-Tag "noindex, nofollow, noarchive"
+	}
+}
+
+(docs_raw_alias_deny) {
+	# Caddy path matchers see one URI-decoding pass. Reserve only encoded forms
+	# that can become a docs namespace prefix after another decode, before the
+	# SPA or public-site fallback can see them.
+	map {http.request.uri} {docs_raw_alias} {
+		default ""
+		~(?i)^/docs(?:/.*)?(?:\?.*)?$ allow
+		~(?i)^/llms\.txt(?:/.*)?(?:\?.*)?$ allow
+		~(?i)^/studio/docs/llms\.txt(?:/.*)?(?:\?.*)?$ allow
+		~(?i)^/(?:d|%(?:25)?(?:25)?(?:64|44))(?:o|%(?:25)?(?:25)?(?:6f|4f))(?:c|%(?:25)?(?:25)?(?:63|43))(?:s|%(?:25)?(?:25)?(?:73|53))(?:(?:/|%2F|%5C|%(?:25)?(?:25)?(?:2f|5c)).*)?(?:\?.*)?$ deny
+		~(?i)^/(?:l|%(?:25)?(?:25)?(?:6c|4c))(?:l|%(?:25)?(?:25)?(?:6c|4c))(?:m|%(?:25)?(?:25)?(?:6d|4d))(?:s|%(?:25)?(?:25)?(?:73|53))(?:\.|%(?:25)?(?:25)?2e)(?:t|%(?:25)?(?:25)?(?:74|54))(?:x|%(?:25)?(?:25)?(?:78|58))(?:t|%(?:25)?(?:25)?(?:74|54))(?:(?:/|%2F|%5C|%(?:25)?(?:25)?(?:2f|5c)).*)?(?:\?.*)?$ deny
+		~(?i)^/(?:s|%(?:25)?(?:25)?(?:73|53))(?:t|%(?:25)?(?:25)?(?:74|54))(?:u|%(?:25)?(?:25)?(?:75|55))(?:d|%(?:25)?(?:25)?(?:64|44))(?:i|%(?:25)?(?:25)?(?:69|49))(?:o|%(?:25)?(?:25)?(?:6f|4f))(?:/|%2F|%5C|%(?:25)?(?:25)?(?:2f|5c))(?:d|%(?:25)?(?:25)?(?:64|44))(?:o|%(?:25)?(?:25)?(?:6f|4f))(?:c|%(?:25)?(?:25)?(?:63|43))(?:s|%(?:25)?(?:25)?(?:73|53))(?:/|%2F|%5C|%(?:25)?(?:25)?(?:2f|5c))(?:l|%(?:25)?(?:25)?(?:6c|4c))(?:l|%(?:25)?(?:25)?(?:6c|4c))(?:m|%(?:25)?(?:25)?(?:6d|4d))(?:s|%(?:25)?(?:25)?(?:73|53))(?:\.|%(?:25)?(?:25)?2e)(?:t|%(?:25)?(?:25)?(?:74|54))(?:x|%(?:25)?(?:25)?(?:78|58))(?:t|%(?:25)?(?:25)?(?:74|54))(?:(?:/|%2F|%5C|%(?:25)?(?:25)?(?:2f|5c)).*)?(?:\?.*)?$ deny
+	}
+	@docs_raw_alias expression {docs_raw_alias} == "deny"
+	handle @docs_raw_alias {
+		import docs_security_headers
+		header Content-Type "text/plain; charset=utf-8"
+		respond "Documentation page not found" 404
+	}
+}
+
+# The in-app docs bundle (ui/public, mounted read-only at STUDIO_DOCS_ROOT): /docs pages, their
+# raw Markdown and llms.txt. Anything else under these prefixes is a plain-text 404.
+(docs_namespace) {
+	@docs_namespace path_regexp docs_namespace (?i)^/(?:docs(?:/.*)?|llms\.txt(?:/.*)?|studio/docs/llms\.txt(?:/.*)?)$
+	handle @docs_namespace {
+		import docs_security_headers
+		root * {$STUDIO_DOCS_ROOT:/srv/studio-docs}
+		@docs_file file {
+			try_files {path}.html {path}/index.html {path}
+		}
+		handle @docs_file {
+			@markdown path *.md
+			header @markdown Content-Type "text/markdown; charset=utf-8"
+			@text path *.txt
+			header @text Content-Type "text/plain; charset=utf-8"
+			rewrite * {file_match.relative}
+			file_server
+		}
+		handle {
+			header Content-Type "text/plain; charset=utf-8"
+			respond "Documentation page not found" 404
+		}
+	}
+}
+
+(docs_namespace_deny) {
+	@docs_namespace_denied path_regexp docs_namespace_denied (?i)^/(?:docs(?:/.*)?|llms\.txt(?:/.*)?|studio/docs/llms\.txt(?:/.*)?)$
+	handle @docs_namespace_denied {
+		import docs_security_headers
+		header Content-Type "text/plain; charset=utf-8"
+		respond "Documentation page not found" 404
+	}
+}
+
+# Retry while the worker container restarts, so an update is not a burst of 502s. Caddy retries
+# only when no connection was made, so no request body is ever replayed.
+(worker_proxy) {
+	reverse_proxy worker:3000 {
+		flush_interval -1
+		lb_try_duration 30s
+		lb_try_interval 500ms
+		transport http {
+			read_timeout 0
+			dial_timeout 5s
+		}
+	}
+}
+
+(spa) {
+	encode gzip
+
+	# /api/mcp is never an alias of the hosted MCP endpoint (/api/mcp/* is the custom-apps API).
+	@api_mcp path /api/mcp /api/mcp/
+	handle @api_mcp {
+		respond 404
+	}
+
+	# Hosted MCP and the whole /.well-known/ namespace (OAuth discovery today) are worker routes.
+	@connect path /mcp /.well-known/*
+	handle @connect {
+		import worker_proxy
+	}
+
+	# Consent is an SPA route that must never be framed or cached.
+	@consent path /oauth/*
+	handle @consent {
+		header Strict-Transport-Security "max-age=31536000"
+		header X-Content-Type-Options "nosniff"
+		header Referrer-Policy "strict-origin-when-cross-origin"
+		header Content-Security-Policy "frame-ancestors 'none'"
+		header X-Frame-Options "DENY"
+		header Cache-Control "no-store"
+		root * /projects/somic
+		rewrite * /index.html
+		file_server
+	}
+
+	@api path /api /api/*
+	handle @api {
+		uri strip_prefix /api
+		import worker_proxy
+	}
+
+	# Worker routes that keep their full path: tool proxies and the app preview gateway.
+	@worker_paths path /proxy/* /runtime/preview /runtime/preview/*
+	handle @worker_paths {
+		import worker_proxy
+	}
+
+	# Link-preview crawlers on share paths get server-rendered Open Graph HTML from the worker.
+	@bot_share {
+		header_regexp ua User-Agent (?i)(facebookexternalhit|Twitterbot|Slackbot|LinkedInBot|WhatsApp|Discordbot|TelegramBot|Applebot|SkypeUriPreview|Pinterest|redditbot|vkShare|bingbot|Google-InspectionTool|Embedly|Iframely)
+		path /tasks/* /projects/* /share/agent/* /showcase/*
+	}
+	handle @bot_share {
+		rewrite * /og{uri}
+		import worker_proxy
+	}
+
+	# A service worker must never fall through to the SPA HTML fallback.
+	handle /sw.js {
+		root * /projects/somic
+		@service_worker file /sw.js
+		handle @service_worker {
+			header Content-Type "application/javascript; charset=utf-8"
+			header Cache-Control "no-cache"
+			file_server
+		}
+		respond "Not found" 404
+	}
+
+	handle {
+		root * /projects/somic
+		header {
+			Strict-Transport-Security "max-age=31536000"
+			X-Content-Type-Options "nosniff"
+			Referrer-Policy "strict-origin-when-cross-origin"
+			X-Frame-Options "SAMEORIGIN"
+			Content-Security-Policy "frame-ancestors 'self'"
+		}
+		@html path /index.html /
+		header @html Cache-Control "no-cache, no-store, must-revalidate"
+
+		# A missing hashed chunk is a 404, never the SPA shell under an immutable cache header.
+		handle /assets/* {
+			@asset_exists file {path}
+			handle @asset_exists {
+				header Cache-Control "public, max-age=31536000, immutable"
+				file_server
+			}
+			respond "Not found" 404
+		}
+
+		handle {
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}
+
+(public_site) {
+	import docs_raw_alias_deny
+	import docs_namespace_deny
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000"
+	import worker_proxy
+}
+
+{$APP_HOST:http://localhost} {
+	# Private use on a public host: uncomment these four lines and list your networks (office,
+	# VPN). Never use basic_auth here: it collides with the app's own Authorization header.
+	# @outside not remote_ip 192.0.2.0/24 2001:db8::/32
+	# handle @outside {
+	# 	respond "Forbidden" 403
+	# }
+
+	import docs_raw_alias_deny
+	import docs_namespace
+	import spa
+}
+
+http://*.{$SITES_BASE_DOMAIN:localhost} {
+	import public_site
+}

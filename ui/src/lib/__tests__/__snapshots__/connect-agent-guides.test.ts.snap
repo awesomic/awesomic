@@ -1,0 +1,93 @@
+// Bun Snapshot v1, https://bun.sh/docs/test/snapshots
+
+exports[`connect agent guide commands keeps the documented commands exact for a sample URL 1`] = `
+{
+  "claudeCodeBrowser": "claude mcp add --transport http --scope user awesomic https://studio.example/mcp",
+  "claudeCodeKey": "claude mcp add --transport http --scope user awesomic https://studio.example/mcp --header "Authorization: Bearer $AWESOMIC_API_KEY"",
+  "claudeProject": 
+"{
+  "mcpServers": {
+    "awesomic": {
+      "type": "http",
+      "url": "https://studio.example/mcp",
+      "headers": {
+        "Authorization": "Bearer \${AWESOMIC_API_KEY}"
+      }
+    }
+  }
+}"
+,
+  "codexBrowser": 
+"codex mcp add awesomic --url https://studio.example/mcp
+codex mcp login awesomic"
+,
+  "codexKey": "codex mcp add awesomic --url https://studio.example/mcp --bearer-token-env-var AWESOMIC_API_KEY",
+  "codexToml": 
+"[mcp_servers.awesomic]
+url = "https://studio.example/mcp"
+bearer_token_env_var = "AWESOMIC_API_KEY""
+,
+  "curl": "curl -s -H "Authorization: Bearer $AWESOMIC_API_KEY" -H "Content-Type: application/json" -H "Accept: application/json, text/event-stream" -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' https://studio.example/mcp",
+  "cursorProject": 
+"{
+  "mcpServers": {
+    "awesomic": {
+      "url": "https://studio.example/mcp"
+    }
+  }
+}"
+,
+  "discoveryUrl": "https://studio.example/.well-known/oauth-protected-resource",
+  "registrationUrl": "https://studio.example/api/connect/oauth/register",
+  "vscodeProject": 
+"{
+  "servers": {
+    "awesomic": {
+      "type": "http",
+      "url": "https://studio.example/mcp"
+    }
+  }
+}"
+,
+}
+`;
+
+exports[`connect agent guide commands snapshots the Claude install prompt 1`] = `null`;
+
+exports[`connect agent guide commands snapshots the ChatGPT install prompt 1`] = `null`;
+
+exports[`connect agent guide commands snapshots the Claude Code install prompt 1`] = `
+"Connect yourself to my Awesomic Studio account through its MCP server.
+Run: claude mcp add --transport http --scope user awesomic https://studio.example/mcp
+Then run /mcp, choose awesomic, and sign in.
+Sign-in happens in my browser — never ask me to paste a key or token into this chat.
+When connected, list my Awesomic Studio projects to confirm it works."
+`;
+
+exports[`connect agent guide commands snapshots the Cursor install prompt 1`] = `
+"Connect yourself to my Awesomic Studio account through its MCP server.
+In ~/.cursor/mcp.json, add this entry under mcpServers:
+"awesomic": { "url": "https://studio.example/mcp" }
+Then open Cursor Settings → MCP and log in to awesomic.
+Sign-in happens in my browser — never ask me to paste a key or token into this chat.
+When connected, list my Awesomic Studio projects to confirm it works."
+`;
+
+exports[`connect agent guide commands snapshots the Codex install prompt 1`] = `
+"Connect yourself to my Awesomic Studio account through its MCP server.
+Run:
+codex mcp add awesomic --url https://studio.example/mcp
+codex mcp login awesomic
+Sign-in happens in my browser — never ask me to paste a key or token into this chat.
+When connected, list my Awesomic Studio projects to confirm it works."
+`;
+
+exports[`connect agent guide commands snapshots the Any MCP client install prompt 1`] = `
+"Connect yourself to my Awesomic Studio account through its MCP server.
+Add a remote MCP server named awesomic.
+Transport: Streamable HTTP
+URL: https://studio.example/mcp
+Authenticate with OAuth 2.1 sign-in in the browser.
+Sign-in happens in my browser — never ask me to paste a key or token into this chat.
+When connected, list my Awesomic Studio projects to confirm it works."
+`;

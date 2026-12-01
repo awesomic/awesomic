@@ -1,0 +1,1 @@
+DROP INDEX IF EXISTS idx_sandbox_llm_usage_billed_usage_record;

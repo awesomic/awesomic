@@ -1,0 +1,16 @@
+# Tests that fail only in a local sandbox, never on CI: read by scripts/ci-unit-tests.sh when
+# UNIT_TESTS_SKIP_ENV_ONLY=1 (refused under CI, which runs every one of them). One repo-relative path
+# per line, then `# why`. An entry is added only after it fails on the private tree in such a sandbox
+# too, for the reason given, and passes where that reason is absent.
+#
+# Not listed, because the run itself must avoid them: host variables leaking into tests (an agent
+# sandbox exports VERCEL_SANDBOX_WORKSPACE_NAMESPACE, SANDBOX_*, a TMPDIR outside /tmp; about ten
+# sandbox/proxy suites fail on them) — run the lanes under `env -i PATH="$PATH" HOME="$HOME" TMPDIR=/tmp`.
+
+# no Chromium: Playwright's headless shell is not installed (CI's Tests job installs it)
+worker-engine/src/gallery-covers/composition.visual.test.ts
+
+# bun 1.4.x only: these pass on the bun CI pins (tests.yml `bun-version`), fail on 1.4.4
+worker-engine/src/sandbox/__tests__/proxy-anthropic-message-deltas.test.ts # streamed text deltas arrive empty
+worker-engine/src/tools/browser/__tests__/egress-proxy.test.ts # dropped browser request keeps the upstream socket (30 s timeout)
+worker-engine/src/sandbox/proxy/__tests__/cursor-h2.test.ts

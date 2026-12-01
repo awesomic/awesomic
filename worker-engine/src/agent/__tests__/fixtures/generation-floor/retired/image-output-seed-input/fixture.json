@@ -1,0 +1,6 @@
+{
+  "kind": "image_output_directory",
+  "output_dir": "references/northstar/images",
+  "retired_by": "f9757365c",
+  "retired_reason": "references and imports are now valid workspace output folders"
+}

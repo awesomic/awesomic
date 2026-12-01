@@ -1,0 +1,30 @@
+{"prompt": "I need a CRM dashboard for tracking sales leads — pipeline view, recent activity, contact list, deal value summary.", "expected_slug": "crm-dashboard", "expected_band": "high"}
+{"prompt": "Build me a CRM tool dashboard with kanban-style deal stages, contact cards, and a quick-add button for new leads.", "expected_slug": "crm-dashboard", "expected_band": "high"}
+{"prompt": "CRM landing page for a startup selling sales software. Hero, features, social proof, pricing, footer.", "expected_slug": "crm-dashboard", "expected_band": "high"}
+{"prompt": "Pricing page for our B2B SaaS analytics product. 3 tiers (Starter, Pro, Enterprise), feature comparison table, FAQ.", "expected_slug": "b2b-saas-pricing", "expected_band": "high"}
+{"prompt": "SaaS landing page for a developer productivity tool. Code snippets in hero, feature grid, integration logos, signup CTA.", "expected_slug": "b2b-saas-pricing", "expected_band": "high"}
+{"prompt": "Build a SaaS sign-up landing for a project management app. Show screenshots, testimonials, pricing teaser, free-trial CTA.", "expected_slug": "b2b-saas-pricing", "expected_band": "high"}
+{"prompt": "Agency portfolio site. We do branding and web design. Show featured case studies, services, team, contact form.", "expected_slug": "agency-portfolio", "expected_band": "high"}
+{"prompt": "Portfolio for a creative agency — case study cards, services list, awards, client logos, contact CTA.", "expected_slug": "agency-portfolio", "expected_band": "high"}
+{"prompt": "Agency landing focused on services. Above the fold: tagline + CTA. Below: services, recent work, testimonials, contact.", "expected_slug": "agency-portfolio", "expected_band": "high"}
+{"prompt": "Make me a SaaS feature page for a payroll tool — feature breakdown, integrations, security messaging, demo CTA.", "expected_slug": "b2b-saas-pricing", "expected_band": "high"}
+{"prompt": "CRM features comparison page. Compare us against 3 competitors with a feature matrix and customer quotes.", "expected_slug": "crm-dashboard", "expected_band": "high"}
+{"prompt": "Freelance designer portfolio — minimal aesthetic, project grid, about section, contact.", "expected_slug": "agency-portfolio", "expected_band": "high"}
+{"prompt": "Customer support dashboard — show tickets, response times, agent workload. Like a CRM but for support, not sales.", "expected_slug": "crm-dashboard", "expected_band": "mid"}
+{"prompt": "CRM for non-profits — track donors instead of leads. Same idea, different vocabulary throughout.", "expected_slug": "crm-dashboard", "expected_band": "mid"}
+{"prompt": "Sales software landing page but make it feel premium and minimal — black-and-white aesthetic, no marketing fluff.", "expected_slug": "crm-dashboard", "expected_band": "mid"}
+{"prompt": "Pricing page for an open-source database with a managed cloud tier. Free vs. Cloud Starter vs. Cloud Enterprise.", "expected_slug": "b2b-saas-pricing", "expected_band": "mid"}
+{"prompt": "Developer tool landing — but instead of enterprise CTAs, focus on individual developers and a free tier.", "expected_slug": "b2b-saas-pricing", "expected_band": "mid"}
+{"prompt": "Project tool sign-up page for a consultancy. They want it to feel handcrafted — no stock-photo testimonials.", "expected_slug": "b2b-saas-pricing", "expected_band": "mid"}
+{"prompt": "Web design agency homepage but for an agency that ONLY does Webflow builds. Lean into that specialization.", "expected_slug": "agency-portfolio", "expected_band": "mid"}
+{"prompt": "Branding studio portfolio — case studies are the focus, services are de-emphasized, no team section.", "expected_slug": "agency-portfolio", "expected_band": "mid"}
+{"prompt": "Marketing agency landing — services-first like the existing template, but emphasize performance metrics not creative.", "expected_slug": "agency-portfolio", "expected_band": "mid"}
+{"prompt": "API product pricing — usage-based not seat-based. Show meter, credits-bought-vs-used, pay-as-you-go vs. plans.", "expected_slug": "b2b-saas-pricing", "expected_band": "mid"}
+{"prompt": "B2B SaaS feature comparison page but the comparison is across our own product tiers, not competitors.", "expected_slug": "crm-dashboard", "expected_band": "mid"}
+{"prompt": "Photographer portfolio — image-heavy, very few words, lightbox previews, contact form at the bottom.", "expected_slug": "agency-portfolio", "expected_band": "mid"}
+{"prompt": "Personal blog with poetry recipes — long-form text, embedded videos, archive by year.", "expected_slug": null, "expected_band": "low"}
+{"prompt": "Online recipe collection — search, filter by cuisine, save favorites, dietary tags. Mobile-first.", "expected_slug": null, "expected_band": "low"}
+{"prompt": "Wedding invitation website — RSVP form, schedule, location map, accommodation list.", "expected_slug": null, "expected_band": "low"}
+{"prompt": "Open-source documentation site for a programming language — sidebar nav, code examples, version selector.", "expected_slug": null, "expected_band": "low"}
+{"prompt": "Conference event microsite — speakers, schedule, ticket purchase, sponsor logos, livestream links.", "expected_slug": null, "expected_band": "low"}
+{"prompt": "Hospital department page — services list, doctor bios, insurance accepted, appointment booking widget.", "expected_slug": null, "expected_band": "low"}

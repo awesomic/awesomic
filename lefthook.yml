@@ -1,0 +1,24 @@
+pre-commit:
+  parallel: true
+  jobs:
+    - name: biome check
+      glob: "*.{ts,tsx,js,json}"
+      run: bunx biome check --no-errors-on-unmatched --files-ignore-unknown=true --diagnostic-level=error {staged_files}
+      stage_fixed: true
+
+    # Whole-tree, not {staged_files}: the gate compares the tree against a committed
+    # baseline, so a per-file invocation could not tell a rise from a fall. The glob only
+    # decides when it runs.
+    - name: design-system classes
+      glob: "ui/src/**/*.{ts,tsx}"
+      run: bash scripts/check-design-system.sh
+
+    - name: gitleaks
+      run: |
+        if ! command -v gitleaks >/dev/null 2>&1; then
+          echo "gitleaks is not installed, so this commit was NOT scanned for secrets." >&2
+          echo "  Install gitleaks 8.30.1 to turn the scan on: https://github.com/gitleaks/gitleaks/releases/tag/v8.30.1" >&2
+          exit 0
+        fi
+        gitleaks git --staged --redact --exit-code=1 --config=.gitleaks.toml
+
