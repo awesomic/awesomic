@@ -1298,24 +1298,8 @@ html {
     }
   }
 
-  /* Inside a chat, the model, effort and context buttons of the open composer
-   * are 25% larger (36px → 45px, icons 16px → 20px). */
-  [data-chat-settings-row] [data-composer-setting] {
-    @apply size-11.25 min-h-11.25;
-
-    > svg {
-      @apply size-5;
-    }
-
-    /* The effort bars are drawn in fractions of their box, so a larger box
-     * draws larger bars. */
-    > span {
-      @apply size-5;
-    }
-  }
-
-  /* Inside a chat, the microphone chooser arrow next to the mic is 50% larger
-   * (24×28px → 36×42px, arrow 12px → 18px). */
+  /* In a people chat (MessageComposer), the microphone chooser arrow next to the
+   * mic is 50% larger (24×28px → 36×42px, arrow 12px → 18px). */
   [data-chat-composer] [data-voice-input-selector] {
     @apply h-10.5 min-h-10.5 w-9 min-w-9;
 

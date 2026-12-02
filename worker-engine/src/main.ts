@@ -124,6 +124,7 @@ import {
 import { createOrphanSweepDaemon } from "./imports/orphan-sweep.ts";
 import { createClaudeUsageSnapshotStore } from "./integrations/claude-usage-snapshot.ts";
 import { createCloudflareCustomHostnames } from "./integrations/cloudflare-custom-hostnames.ts";
+import { loadStoredServerProviderKeysAtBoot } from "./integrations/instance-provider-keys.ts";
 import {
   providerSubscriptionFlags,
   providerSubscriptionHostSingleWorkerAttested,
@@ -131,7 +132,7 @@ import {
 import { createProviderSubscriptionStore } from "./integrations/provider-subscription-store.ts";
 import { announceBriefTurnSettled } from "./marketplace/brief-settlement.ts";
 import { customerMigrationConfig, startMarketplaceCustomerMigration } from "./marketplace/customer-migration.ts";
-import { createMemoryRefreshComposition } from "./memory/memory-refresh-composition.ts";
+import { createKeyAwareMemoryRefreshComposition } from "./memory/memory-refresh-composition.ts";
 import type { MemoryRefreshDaemon } from "./memory/memory-refresh-daemon.ts";
 import { createBrokeredMediaLedger } from "./monitoring/brokered-media-ledger.ts";
 import { createCostAggregator } from "./monitoring/cost-aggregator.ts";
@@ -250,6 +251,7 @@ import { loadConfig, parseBoundedPositiveInt, type WorkerConfig } from "./shared
 import { AgentTurnAdmissionStartingError } from "./shared/errors.ts";
 import { workerStartedEvent } from "./shared/log-events.ts";
 import { createLogger, formatErrorChain } from "./shared/logger.ts";
+import { serverProviderKey } from "./shared/server-provider-keys.ts";
 import { emitStartupConfigWarnings } from "./shared/startup-warnings.ts";
 import { resolveWorkerShutdownTimings, WORKER_STOP_GRACE_ENV } from "./shared/worker-shutdown-timings.ts";
 import { getStorageDriver } from "./storage/index.ts";
@@ -867,6 +869,10 @@ async function main(): Promise<void> {
     }
   }
 
+  // 2b'. Provider keys an admin saved in Settings → Models, before anything reads a key
+  // (the imagegen probe below). Fails open: a key that cannot be opened reads as unset.
+  await loadStoredServerProviderKeysAtBoot(db, log);
+
   // 2c. Imagegen smoke test — allows up to 45s for local/dev cold starts.
   // Why: stale/non-functional OpenRouter image models keep the connection
   // open with whitespace keep-alive padding for 60s+, the SDK retries 3x
@@ -1199,7 +1205,6 @@ async function main(): Promise<void> {
     userEventBus,
     queueManager,
     port: config.port,
-    openAiApiKey: config.openAiApiKey ?? undefined,
     costAggregator,
     compactSummaryModel: config.compactSummaryModel,
     requireAuth: config.requireAuth,
@@ -1214,7 +1219,6 @@ async function main(): Promise<void> {
     agentMessageTitleHook: createTitleRegenTrigger({
       pool: db,
       bus: chatEventBus,
-      apiKey: config.anthropicApiKey,
       notifyChatsChanged: (projectId) =>
         publishProjectEvent(redisPub, projectId, { type: PROJECT_CHATS_CHANGED_EVENT_TYPE, payload: {} }),
     }),
@@ -1427,7 +1431,6 @@ async function main(): Promise<void> {
     instantRead: createInstantReadRunner({
       pool: db,
       bus: chatEventBus,
-      ...(config.openAiApiKey ? { apiKey: config.openAiApiKey } : {}),
       costAggregator,
     }),
     questionRuntime: agentQuestionRuntime,
@@ -1823,7 +1826,7 @@ async function main(): Promise<void> {
     pool: db,
     redis: redisPub,
     concurrency: Math.max(1, Number(process.env.CRAWL_CONCURRENCY ?? 2)),
-    anthropicApiKey: config.anthropicApiKey,
+    anthropicApiKey: () => serverProviderKey("anthropic"),
   });
   log.info("Crawl worker started");
 
@@ -1847,8 +1850,8 @@ async function main(): Promise<void> {
   const videoGenerationWorker = startVideoGenerationWorker({
     pool: db,
     redis: redisPub,
-    openrouterApiKey: config.openrouterApiKey,
-    anthropicApiKey: config.anthropicApiKey,
+    openrouterApiKey: () => serverProviderKey("openrouter"),
+    anthropicApiKey: () => serverProviderKey("anthropic"),
     imageGenModel: config.imageGenModel,
     videoGenModel: config.videoGenModel,
     // Per process: ceil(2 / N) by default, so the fleet runs max(2, N) video
@@ -1960,18 +1963,17 @@ async function main(): Promise<void> {
   }
   projectChatsDeliveryReconciler.start();
 
-  const memoryRefreshDaemon = createMemoryRefreshComposition({
+  // Recomposed when an admin saves or removes the Anthropic or OpenAI key in Settings.
+  const memoryRefreshDaemon = createKeyAwareMemoryRefreshComposition({
     pool: db,
-    anthropicApiKey: config.anthropicApiKey,
-    openAiApiKey: config.openAiApiKey,
     safetyScreenModel: config.safetyScreenModel,
     safetyInvestigatorModel: config.safetyInvestigatorModel,
     storage: getStorageDriver(),
     emailSender: createEmailSenderFromEnv(),
     appOrigin: configuredAppOrigin(),
   });
-  if (memoryRefreshDaemon) memoryRefreshDaemon.start();
-  else log.info("dream daemon unavailable without ANTHROPIC_API_KEY or OPENAI_API_KEY");
+  memoryRefreshDaemon.start();
+  if (!memoryRefreshDaemon.composed()) log.info("dream daemon idle until an Anthropic or OpenAI key is configured");
 
   // Lifecycle emails (AWE-230, AWE-233) and the sales new-user digest (#4888); each Admin switch decides the rest.
   const { trialEndingEmailDaemon, lifecycleEmailDaemon } = createLifecycleEmailComposition({

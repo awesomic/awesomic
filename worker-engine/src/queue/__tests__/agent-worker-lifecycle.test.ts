@@ -92,6 +92,29 @@ describe("project computer preparation rows", () => {
     expect(published).toEqual(rows);
   });
 
+  test("a running row goes through the session's sequence writer and lands above a reserved slot", async () => {
+    const rows: AgentEventEnvelope[] = [];
+    const serialized: string[] = [];
+    const lifecycle = createAgentWorkerLifecycle({
+      store: {
+        latestSeq: async () => 3,
+        appendMessage: async (row: AgentEventEnvelope) => void rows.push(row),
+      } as unknown as AgentSessionStore,
+      bus: { publish: () => {} } as unknown as ChatEventBus,
+      log: createLogger("lifecycle-test"),
+      // The Instant Read note holds seq 4 while it is still being written.
+      serializeSeqWrite: (sessionId, write) => {
+        serialized.push(sessionId);
+        return write(4);
+      },
+    });
+
+    await lifecycle.appendRuntimePreparationLifecycle("s1", "project_computer");
+
+    expect(serialized).toEqual(["s1"]);
+    expect(rows.map((row) => row.seq)).toEqual([5]);
+  });
+
   test("a project VM turn with no turn of its project here opens the wait before acquire and closes it once its Drive is ready", () => {
     const source = readFileSync(new URL("../agent-worker.ts", import.meta.url), "utf8");
     const open = source.indexOf('appendRuntimePreparationLifecycle(sessionId, "project_computer")');

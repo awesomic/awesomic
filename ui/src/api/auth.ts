@@ -7,7 +7,13 @@ import { ApiError, type RequestOptions, request } from "./client";
 
 export interface AuthUser {
   id: string;
+  /** May be a placeholder (`owner@<id>.invalid`) for a self-hosted owner: render it through `displayEmail`. */
   email: string;
+  /**
+   * The account signed in with the setup link and has no real email or password yet. Absent on
+   * responses from before this shipped: treat it as false.
+   */
+  emailPlaceholder?: boolean;
   name: string;
   role: string;
   avatarUrl: string | null;
@@ -264,14 +270,30 @@ export async function getInstallRequiredApi(): Promise<boolean> {
   return response.installRequired === true;
 }
 
-/** Creates the Studio's first account (an admin) with the one-time setup code and signs it in. */
+/**
+ * Claims a new Studio with its one-time setup code and signs the owner in. The setup link sends the
+ * code alone (no form): the owner starts as "Owner" and adds a sign-in email later in Settings.
+ */
 export async function installApi(input: {
   setupCode: string;
-  name: string;
-  email: string;
-  password: string;
+  name?: string;
+  email?: string;
+  password?: string;
 }): Promise<LoginResponse> {
   return request<LoginResponse>("/auth/install", { method: "POST", body: input, retry: false });
+}
+
+/** Signs in with the one-time code `./awesomic open` prints (`/install#signin=…`). */
+export async function signinCodeApi(code: string): Promise<LoginResponse> {
+  return request<LoginResponse>("/auth/signin-code", { method: "POST", body: { code }, retry: false });
+}
+
+/** Gives the setup-link owner a real sign-in email and password (only while they have none). */
+export async function addSignInCredentialsApi(input: {
+  email: string;
+  password: string;
+}): Promise<{ email: string; emailPlaceholder: boolean }> {
+  return request("/auth/me/credentials", { method: "POST", body: input, retry: false });
 }
 
 export async function registerFromInviteApi(

@@ -48,9 +48,9 @@ import {
   accessRoleAllows,
   authorizeProjectForActor,
   authorizeTaskAccess,
-  marketplaceTalentChatScopeSql,
   resolveProjectAccess,
 } from "@/projects/collaboration.ts";
+import { externalTalentChatScopeSql } from "@/projects/external-talent-access.ts";
 import { createLogger } from "@/shared/logger.ts";
 import type { AgentEventEnvelope, AgentPostPayload, AgentProviderId, MessagePayload } from "@/shared/types/events.ts";
 import { isValidUUID } from "@/shared/validation.ts";
@@ -212,7 +212,7 @@ export async function countProjectChats(pool: PgPool, ctx: ProjectChatsContext):
   const result = await pool.query<{ count: string }>(
     `SELECT COUNT(*)::text AS count FROM (SELECT * FROM tasks t WHERE ${legacyTaskKindSql("t")}) t
       WHERE t.project_id = $1 AND t.id <> $2 AND t.archived_at IS NULL AND ($3::boolean OR t.created_by = $4::uuid)
-        AND ${marketplaceTalentChatScopeSql("t", "$4::uuid")}`,
+        AND ${externalTalentChatScopeSql("t", "$4::uuid")}`,
     [ctx.projectId, ctx.taskId, all, ctx.actor.userId],
   );
   return Number(result.rows[0]?.count ?? 0);
@@ -240,7 +240,7 @@ export async function listProjectChats(
     "t.id <> $2",
     "($3::boolean OR t.created_by = $4::uuid)",
     "t.source = 'agent'",
-    marketplaceTalentChatScopeSql("t", "$4::uuid"),
+    externalTalentChatScopeSql("t", "$4::uuid"),
   ];
   if (!input.includeArchived) where.push("t.archived_at IS NULL");
   const query = input.query?.trim();

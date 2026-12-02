@@ -846,7 +846,7 @@ describe("createInstantReadRunner", () => {
   test("exports the bounded direct-call defaults", () => {
     expect(INSTANT_READ_CLAIM_NAMESPACE).toBe("instant-read");
     expect(INSTANT_READ_MODEL).toBe("gpt-6-luna");
-    expect(INSTANT_READ_REASONING_EFFORT).toBe("medium");
+    expect(INSTANT_READ_REASONING_EFFORT).toBe("low");
     expect(INSTANT_READ_MAX_OUTPUT_TOKENS).toBe(20_000);
     expect(INSTANT_READ_TIMEOUT_MS).toBe(8_000);
   });

@@ -31,6 +31,7 @@ import { showManualCopyToast } from "@/components/shared/copy-toast";
 import { Button, ConfirmDialog, Input, Switch, Tabs, TabsList, TabsTrigger } from "@/components/ui";
 import { refreshTeamMembers } from "@/hooks/use-teammates";
 import { copyText } from "@/lib/clipboard";
+import { displayEmail, personLabel } from "@/lib/display-email";
 import { HUMAN_MATCH_INSTALLED } from "@/lib/human-match";
 import { useInternalAdmissionMode } from "@/lib/internal-admission";
 import { canManageTeamSettings, TEAM_SETTINGS_TABS, type TeamSettingsTabId } from "@/lib/settings-nav";
@@ -514,7 +515,7 @@ function MembersTab({ userId, userRole }: { userId: string; userRole: string }) 
 
       {members.map((member) => {
         const isCurrentUser = member.id === userId;
-        const initials = member.name ? member.name.charAt(0).toUpperCase() : member.email.charAt(0).toUpperCase();
+        const initials = personLabel(member, "Teammate").charAt(0).toUpperCase();
         // Everyone on this page manages Team settings (the team owner or a platform admin);
         // only the team owner may touch another owner, and nobody edits themselves here.
         const canManage = !isCurrentUser && (userRole === "owner" || member.role !== "owner");
@@ -533,10 +534,10 @@ function MembersTab({ userId, userRole }: { userId: string; userRole: string }) 
             {/* Info */}
             <div className="flex-1 min-w-0">
               <p className="text-sm font-medium text-foreground truncate">
-                {member.name || member.email}
+                {personLabel(member, "Teammate")}
                 {isCurrentUser && <span className="text-muted-foreground font-normal ml-1">(you)</span>}
               </p>
-              <p className="text-xs text-muted-foreground truncate">{member.email}</p>
+              <p className="text-xs text-muted-foreground truncate">{displayEmail(member.email)}</p>
               {limitSummary && (
                 <p className={cn(spendLimitSummaryVariants({ usedUp: limitSummary.usedUp }), "mt-0.5")}>
                   {limitSummary.text}
@@ -566,7 +567,7 @@ function MembersTab({ userId, userRole }: { userId: string; userRole: string }) 
             key={member.id}
             type="button"
             onClick={() => setOpenMemberId(member.id)}
-            aria-label={`Edit ${member.name || member.email}`}
+            aria-label={`Edit ${personLabel(member, "Teammate")}`}
             className={cn(rowClass, "w-full cursor-pointer transition-colors hover:bg-muted/50")}
           >
             {row}

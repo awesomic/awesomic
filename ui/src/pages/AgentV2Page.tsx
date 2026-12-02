@@ -52,6 +52,7 @@ import {
   WorkspaceImagePublicationReadyProvider,
 } from "@/components/chat/workspace-image-publication-ready";
 import { CommentsPanel } from "@/components/comments/CommentsPanel";
+import { FirstAnswerInviteCard } from "@/components/connect-model/FirstAnswerInviteCard";
 import { EditToolbar } from "@/components/editor/EditToolbar";
 import { FilesStatusBar } from "@/components/files/FilesStatusBar";
 import { FilesWorkspace } from "@/components/files/FilesWorkspace";
@@ -1838,6 +1839,7 @@ function AgentV2Layout({
           onStatusUnavailable={appRuntimeRouteAccess.revokeAccess}
           sessionSandboxComputeSpendUsd={sessionSandboxComputeSpendUsd}
         />
+        <FirstAnswerInviteCard busy={baseDisplayState.isAgentTurnBusy} />
         {mode === "video" && (
           <LazyAgentVideoRouteView
             canonicalProjectId={projectId}

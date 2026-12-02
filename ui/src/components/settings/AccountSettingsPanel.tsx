@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { copyWithToast } from "@/components/shared/copy-toast";
+import { accountLabel, personLabel } from "@/lib/display-email";
 import type { AuthUser } from "../../api/auth";
 import { deleteAvatarApi, updateMeApi, uploadAvatarApi } from "../../api/auth";
 import { isNativeShell } from "../../lib/runtime-platform";
@@ -323,7 +324,7 @@ export function AccountSettingsPanel({ onNavigationChange }: AccountSettingsPane
             <AvatarPreview avatarUrl={displayedAvatar} user={activeUser} />
 
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-foreground">{activeUser.email}</p>
+              <p className="truncate text-sm font-medium text-foreground">{accountLabel(activeUser)}</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <input
                   ref={fileInputRef}
@@ -455,7 +456,7 @@ function AvatarPreview({ avatarUrl, user }: { avatarUrl: string | null; user: Au
       {avatarUrl ? (
         <img src={avatarUrl} alt="" className="size-full object-cover" />
       ) : (
-        <span aria-hidden="true">{initialsFor(user.name || user.email)}</span>
+        <span aria-hidden="true">{initialsFor(personLabel(user))}</span>
       )}
     </div>
   );

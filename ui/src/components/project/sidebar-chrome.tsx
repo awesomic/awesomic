@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { displayEmail, personLabel } from "@/lib/display-email";
 import { useOpenPlanRequestCount } from "../../hooks/use-open-plan-request-count";
 import { type TeamPlansResult, useTeamPlans } from "../../hooks/use-team-plans";
 import { trialMeterView } from "../../lib/billing/trial-meter";
@@ -181,16 +182,16 @@ export function UserMenuItem({
     >
       <Avatar className="size-8 rounded-md">
         {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
-        <AvatarFallback className="rounded-md text-xs">{initialsFor(user.name || user.email)}</AvatarFallback>
+        <AvatarFallback className="rounded-md text-xs">{initialsFor(personLabel(user))}</AvatarFallback>
       </Avatar>
       <div
         data-account-trigger-text
         className="grid flex-1 text-left text-xs leading-tight group-data-[collapsible=icon]:hidden"
       >
         <span data-account-trigger-name className="truncate font-medium">
-          {user.name || user.email}
+          {personLabel(user)}
         </span>
-        <span className="truncate text-sidebar-foreground/55">{user.email}</span>
+        <span className="truncate text-sidebar-foreground/55">{displayEmail(user.email)}</span>
       </div>
       <ChevronsUpDown
         data-account-trigger-chevron
@@ -246,7 +247,7 @@ export function UserMenuItem({
           >
             <Avatar className="size-8 rounded-md">
               {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
-              <AvatarFallback className="rounded-md text-xs">{initialsFor(user.name || user.email)}</AvatarFallback>
+              <AvatarFallback className="rounded-md text-xs">{initialsFor(personLabel(user))}</AvatarFallback>
             </Avatar>
           </Button>
         ) : (
@@ -256,11 +257,11 @@ export function UserMenuItem({
           >
             <Avatar className="size-8 rounded-md">
               {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
-              <AvatarFallback className="rounded-md text-xs">{initialsFor(user.name || user.email)}</AvatarFallback>
+              <AvatarFallback className="rounded-md text-xs">{initialsFor(personLabel(user))}</AvatarFallback>
             </Avatar>
             <div className="grid flex-1 text-left text-xs leading-tight group-data-[collapsible=icon]:hidden">
-              <span className="truncate font-medium">{user.name || user.email}</span>
-              <span className="truncate text-sidebar-foreground/55">{user.email}</span>
+              <span className="truncate font-medium">{personLabel(user)}</span>
+              <span className="truncate text-sidebar-foreground/55">{displayEmail(user.email)}</span>
             </div>
             <ChevronsUpDown className="ml-auto size-4 text-sidebar-foreground/55 group-data-[collapsible=icon]:hidden" />
           </SidebarMenuButton>
@@ -274,7 +275,7 @@ export function UserMenuItem({
       >
         <div className="px-2 py-1.5">
           <p className="truncate text-sm font-medium text-foreground">{authUser?.name ?? user.name}</p>
-          <p className="truncate text-xs text-muted-foreground">{authUser?.email ?? user.email}</p>
+          <p className="truncate text-xs text-muted-foreground">{displayEmail(authUser?.email ?? user.email)}</p>
           {authUser?.teamName && <TeamNameWithPlanBadge teamName={authUser.teamName} className="mt-0.5" />}
         </div>
         <DropdownMenuSeparator />

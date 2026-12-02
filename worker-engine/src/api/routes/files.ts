@@ -58,7 +58,8 @@ import {
   type UploadSessionRow,
   uploadInitPayload,
 } from "@/project-files/upload-chunks.ts";
-import { accessRoleAllows, marketplaceTalentChatScopeSql, resolveProjectAccess } from "@/projects/collaboration.ts";
+import { accessRoleAllows, resolveProjectAccess } from "@/projects/collaboration.ts";
+import { externalTalentChatScopeSql } from "@/projects/external-talent-access.ts";
 import { NotFoundError, ValidationError, WorkerError } from "@/shared/errors.ts";
 import { FILE_LIST_MAX_LIMIT } from "@/shared/file-list-limits.ts";
 import type { StorageDriver } from "@/storage/driver.ts";
@@ -167,7 +168,7 @@ export function createFilesRoutes(pool: PgPool, dependencies: FilesRouteDependen
               pf.created_at, pf.updated_at, pf.deleted_at, pf.private_chat_id
        FROM project_files pf
        LEFT JOIN runs sr ON sr.id = pf.source_run_id
-       LEFT JOIN tasks st ON st.id = sr.task_id AND ${marketplaceTalentChatScopeSql("st", "$3::uuid")}
+       LEFT JOIN tasks st ON st.id = sr.task_id AND ${externalTalentChatScopeSql("st", "$3::uuid")}
        LEFT JOIN users stu ON stu.id = st.created_by
        LEFT JOIN LATERAL (
          SELECT content
@@ -229,7 +230,7 @@ export function createFilesRoutes(pool: PgPool, dependencies: FilesRouteDependen
         projectRole: "viewer",
         projectVisibility: "private",
         projectDefaultAccess: "view",
-        marketplaceTalentOnly: false,
+        externalTalent: null,
         privateChatId: access.chatId,
       });
     });
@@ -364,7 +365,7 @@ export function createFilesRoutes(pool: PgPool, dependencies: FilesRouteDependen
               pf.created_at, pf.updated_at, pf.deleted_at
        FROM project_files pf
        LEFT JOIN runs sr ON sr.id = pf.source_run_id
-       LEFT JOIN tasks st ON st.id = sr.task_id AND ${marketplaceTalentChatScopeSql("st", `$${viewerIndex}::uuid`)}
+       LEFT JOIN tasks st ON st.id = sr.task_id AND ${externalTalentChatScopeSql("st", `$${viewerIndex}::uuid`)}
        LEFT JOIN users stu ON stu.id = st.created_by
        LEFT JOIN LATERAL (
          SELECT content

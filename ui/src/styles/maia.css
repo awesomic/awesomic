@@ -896,8 +896,9 @@
   }
 
   /* The chat composer's context usage button joins the model and reasoning pills: a 36px circle
-     instead of a 24px square, its ring scaled with it. */
-  .cn-composer[data-chat-composer] [data-composer-context] {
+     instead of a 24px square, its ring scaled with it. The project page's new-chat composer matches it. */
+  .cn-composer[data-chat-composer] [data-composer-context],
+  [data-project-composer] .cn-composer [data-composer-context] {
     @apply not-phone:size-9 not-phone:rounded-4xl not-phone:[&_svg]:size-5;
   }
 

@@ -21,7 +21,7 @@ import {
   parseAgentMessageDeltaEvent,
 } from "../api/agent-session";
 import { snakeToCamel } from "../api/case";
-import type { InstantReadDeliveryOrigin } from "../lib/instant-read-boot";
+import { type InstantReadDeliveryOrigin, isInstantReadNoteEnvelope } from "../lib/instant-read-boot";
 import { STORAGE_KEYS } from "../lib/storage-keys";
 import { MESSAGE_RECAP_EVENT_TYPE, parseMessageRecapEvent, useMessageRecapStore } from "../stores/message-recap-store";
 import {
@@ -287,6 +287,8 @@ export function AgentSessionProvider({
   const replayingRef = useRef(false);
   const replayBufferRef = useRef<BufferedReplayEnvelope[]>([]);
   const failedEnvelopeSeqRef = useRef<number | null>(null);
+  // Instant Read notes this subscriber applied, by id (see `dispatchEnvelope`).
+  const appliedInstantReadIdsRef = useRef(new Set<string>());
   const statusProbeInFlightRef = useRef(false);
   const consecutiveStreamFailuresRef = useRef(0);
   const lastLiveActivityRef = useRef(0);
@@ -308,7 +310,12 @@ export function AgentSessionProvider({
     ): AgentSessionStatus | null => {
       const watermark = watermarkRef.current;
       const finiteSeq = typeof seq === "number" && Number.isFinite(seq) ? seq : null;
-      if (finiteSeq !== null && finiteSeq <= (watermark?.current() ?? 0)) return null;
+      // An Instant Read note may land after the turn's first rows, in the slot the
+      // worker kept for it above them, so it can arrive below the watermark. It is
+      // applied once per id instead (the store places it by seq).
+      const instantReadNote = isInstantReadNoteEnvelope(envelope);
+      if (instantReadNote && appliedInstantReadIdsRef.current.has(envelope.id)) return null;
+      if (!instantReadNote && finiteSeq !== null && finiteSeq <= (watermark?.current() ?? 0)) return null;
       // A failed seq is a hard barrier. Later events must be replayed after it,
       // never used to advance the max watermark past the missing boundary.
       if (finiteSeq !== null && failedEnvelopeSeqRef.current !== null && finiteSeq > failedEnvelopeSeqRef.current) {
@@ -327,6 +334,7 @@ export function AgentSessionProvider({
         throw error;
       }
       if (finiteSeq !== null && failedEnvelopeSeqRef.current === finiteSeq) failedEnvelopeSeqRef.current = null;
+      if (instantReadNote) appliedInstantReadIdsRef.current.add(envelope.id);
       watermark?.advance(seq);
       if (envelope.content.type === "lifecycle") return envelope.content.status;
       if (envelope.content.type === "compact_boundary" && envelope.content.trigger === "manual") return "idle";
@@ -350,7 +358,12 @@ export function AgentSessionProvider({
       }
       const seq = eventId !== null ? Number(eventId) : envelope.seq;
       if (replayingRef.current) {
-        if (typeof seq === "number" && Number.isFinite(seq) && seq <= (watermarkRef.current?.current() ?? 0)) {
+        if (
+          typeof seq === "number" &&
+          Number.isFinite(seq) &&
+          seq <= (watermarkRef.current?.current() ?? 0) &&
+          !isInstantReadNoteEnvelope(envelope)
+        ) {
           return;
         }
         replayBufferRef.current.push({ envelope, seq });
@@ -425,6 +438,7 @@ export function AgentSessionProvider({
     // The loaded history already holds every row up to the seed.
     watermark.advance(resumeAfterSeqRef.current);
     watermarkRef.current = watermark;
+    appliedInstantReadIdsRef.current = new Set();
     setConnectionStatus("connecting");
     replayingRef.current = true;
     replayBufferRef.current = [];
@@ -567,12 +581,22 @@ export function AgentSessionProvider({
         // one after the loaded history), and the server sends side events only once replay is over, so a card
         // written before the stream attached never arrives as an event: read the stored results back for the
         // replies of the window behind the resume point and the window behind where replay ended (`after_seq`).
-        void reconcileMessageResults(sessionId, afterSeq, undefined, replayBoundarySeq(ev?.data)).catch(
-          (err: unknown) => {
-            // eslint-disable-next-line no-console
-            console.warn("[AgentSessionProvider] result reconcile failed", err);
-          },
-        );
+        // The same read returns an Instant Read note that landed below the resume
+        // point while this stream was away (the server replays only above it).
+        const adoptMissedInstantRead = (envelope: AgentEventEnvelope) => {
+          if (eventSourceRef.current !== es || !isInstantReadNoteEnvelope(envelope)) return;
+          dispatchEnvelope(envelope, envelope.seq, "replay");
+        };
+        void reconcileMessageResults(
+          sessionId,
+          afterSeq,
+          undefined,
+          replayBoundarySeq(ev?.data),
+          adoptMissedInstantRead,
+        ).catch((err: unknown) => {
+          // eslint-disable-next-line no-console
+          console.warn("[AgentSessionProvider] result reconcile failed", err);
+        });
         const replayBatch = replayBufferRef.current;
         let replayStatus: AgentSessionStatus | null = null;
         try {

@@ -16,6 +16,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { recordStudioProviderSpend } from "@/monitoring/studio-provider-spend.ts";
 import { loadConfigSafe } from "@/shared/config.ts";
+import { serverProviderKey } from "@/shared/server-provider-keys.ts";
 
 const MAX_OUTPUT_TOKENS = 48;
 export const MAX_TITLE_CHARS = 32;
@@ -81,7 +82,7 @@ export async function generateTaskTitleFromHistory(
   if (messages.length === 0) return null;
 
   const client: AnthropicLike =
-    opts.client ?? new Anthropic({ apiKey: opts.apiKey ?? process.env.ANTHROPIC_API_KEY ?? "" });
+    opts.client ?? new Anthropic({ apiKey: opts.apiKey ?? serverProviderKey("anthropic") ?? "" });
 
   const transcript = messages.map((m) => `${m.role.toUpperCase()}: ${m.text}`).join("\n\n");
   const currentTitle = opts.currentTitle?.trim();

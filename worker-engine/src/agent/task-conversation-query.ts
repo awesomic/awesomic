@@ -18,6 +18,12 @@ export const TASK_CONVERSATION_INCLUDE_TOOL_CALLS_QUERY_PARAM = "include_tool_ca
 export const TASK_CONVERSATION_INCLUDE_RESULT_QUERY_PARAM = "include_result";
 /** A reader that draws the provider-auth card from a turn's error lifecycle asks for its fields; an older reader's strict schema would reject the page. */
 export const TASK_CONVERSATION_INCLUDE_PROVIDER_AUTH_FAILURE_QUERY_PARAM = "include_provider_auth_failure";
+/**
+ * A reader that knows `account_id` on the provider-auth failure asks for it. A
+ * separate opt-in: readers that already send `include_provider_auth_failure`
+ * parse that object strictly and would reject the page with a new field in it.
+ */
+export const TASK_CONVERSATION_INCLUDE_PROVIDER_AUTH_ACCOUNT_QUERY_PARAM = "include_provider_auth_account";
 
 const TASK_CONVERSATION_CURSOR_VERSION = 1;
 const TASK_CONVERSATION_CURSOR_DOMAIN = "task-conversation-cursor:v1:";
@@ -134,6 +140,10 @@ export function parseTaskConversationIncludeResult(rawValues: readonly string[])
 
 export function parseTaskConversationIncludeProviderAuthFailure(rawValues: readonly string[]): boolean {
   return parseTrueFlag(TASK_CONVERSATION_INCLUDE_PROVIDER_AUTH_FAILURE_QUERY_PARAM, rawValues);
+}
+
+export function parseTaskConversationIncludeProviderAuthAccount(rawValues: readonly string[]): boolean {
+  return parseTrueFlag(TASK_CONVERSATION_INCLUDE_PROVIDER_AUTH_ACCOUNT_QUERY_PARAM, rawValues);
 }
 
 export function encodeTaskConversationCursor(taskId: string, key: TaskConversationOrderKey): string {

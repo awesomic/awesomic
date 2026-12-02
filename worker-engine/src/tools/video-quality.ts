@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { recordStudioProviderSpend } from "@/monitoring/studio-provider-spend.ts";
+import { serverProviderKey } from "@/shared/server-provider-keys.ts";
 
 const MODEL = "claude-sonnet-4-6";
 const MAX_OUTPUT_TOKENS = 1024;
@@ -402,7 +403,7 @@ export async function scoreVideoQuality(
     const client: AnthropicLike =
       opts.client ??
       new Anthropic({
-        apiKey: opts.apiKey ?? process.env.ANTHROPIC_API_KEY ?? "",
+        apiKey: opts.apiKey ?? serverProviderKey("anthropic") ?? "",
         timeout: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS,
       });
 

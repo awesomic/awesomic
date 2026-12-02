@@ -1,6 +1,6 @@
 /**
  * A self-hosted Studio's keyless refusal tells its operator what to do: the
- * person who reads it runs the instance and is the one who adds the key.
+ * person who reads it runs the instance and connects a model in Settings → Models.
  * Awesomic Production keeps its own sentence (private `refusal-copy.test.ts`).
  */
 
@@ -15,14 +15,13 @@ describe("keyless refusal copy on a self-hosted Studio", () => {
     expect(instanceDefaults.awesomicUrl).not.toBeNull();
   });
 
-  test("names the keys to add, where they go and that the worker restarts", () => {
+  test("points to Settings → Models, with no env file or restart", () => {
     const message = routeRefusalMessage("auth_unavailable");
-    expect(message.startsWith(`${ROUTE_REFUSED_MESSAGE_PREFIX} — `)).toBe(true);
+    expect(message).toBe(`${ROUTE_REFUSED_MESSAGE_PREFIX} — Connect a model to run this — Settings → Models`);
     expect(message).not.toContain(ROUTE_REFUSAL_COPY.auth_unavailable);
-    expect(message).toContain("OPENAI_API_KEY");
-    expect(message).toContain("ANTHROPIC_API_KEY");
-    expect(message).toContain("worker-engine/.env");
-    expect(message).toContain("restart the worker");
+    expect(message).not.toContain(".env");
+    expect(message).not.toContain("_API_KEY");
+    expect(message).not.toContain("restart");
     expect(message).not.toContain("auth_unavailable");
     expect(message.toLowerCase()).toContain("provider");
   });

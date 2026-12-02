@@ -530,7 +530,7 @@ export function createProjectsRoutes(
       patch.workspaceModelEnabled = body.workspace_model_enabled;
     }
     // A talent working through the Marketplace grant uses the client's project as it is.
-    if (ctx.marketplaceTalentOnly && (body.name !== undefined || body.description !== undefined)) {
+    if (ctx.externalTalent !== null && (body.name !== undefined || body.description !== undefined)) {
       throw new ForbiddenError("Only the client's team can rename this project");
     }
     if (body.name !== undefined) patch.name = normalizeProjectName(body.name);
@@ -858,12 +858,13 @@ export function createProjectsRoutes(
     // read through their task's chats rather than every chat of the client's project.
     // The caller's starred chats ride along even when they are older than the page,
     // so a star keeps its chat in the list.
-    const viewerScope = ctx.marketplaceTalentOnly
-      ? {
-          viewer: { userId: ctx.userId, userRole: ctx.userRole, teamId: ctx.teamId, teamRole: ctx.teamRole },
-          marketplaceTalentOf: ctx.userId,
-        }
-      : {};
+    const viewerScope =
+      ctx.externalTalent !== null
+        ? {
+            viewer: { userId: ctx.userId, userRole: ctx.userRole, teamId: ctx.teamId, teamRole: ctx.teamRole },
+            marketplaceTalentOf: ctx.userId,
+          }
+        : {};
     const [page, starred] = await Promise.all([
       taskStore.list({ projectId: ctx.projectId, limit, ...viewerScope }),
       taskStore.list({

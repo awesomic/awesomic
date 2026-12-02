@@ -16,6 +16,7 @@ import { RUNTIME_PROXY_SESSION_ID_HEADER } from "@/runtime/runtime-wire.ts";
 import { removeSandboxFiles } from "@/sandbox/bridge-transfer.ts";
 import { loadConfigSafe } from "@/shared/config.ts";
 import { createLogger } from "@/shared/logger.ts";
+import { withStoredServerProviderKeys } from "@/shared/server-provider-keys.ts";
 import { AGENT_LIFECYCLE_EVENT_THREAD_RECOVERED } from "@/shared/types/events.ts";
 import type { DetachedCommand, SandboxHandle } from "../../../sandbox/backend.ts";
 import { agentProcessEnvForAuth } from "../agent-env.ts";
@@ -400,6 +401,17 @@ function finalizeSandboxClaudeExit(input: {
   return entry;
 }
 
+/**
+ * Whether the sandbox CLI's own text deltas can reach the chat. Studio-funded
+ * text already streams from the Anthropic broker (CLI deltas would repeat it
+ * late), and a personal login's deltas are dropped by design
+ * (`sanitizePersonalProviderEvent`), so only a team's own proxy, which no
+ * broker taps, gains anything from them.
+ */
+export function sandboxCliTextDeltasReachChat(auth: ProviderRunOpts["providerAuth"]): boolean {
+  return auth?.source === "custom_proxy";
+}
+
 export class ClaudeProvider implements AgentProvider {
   readonly id = "claude" as const;
 
@@ -473,22 +485,28 @@ export class ClaudeProvider implements AgentProvider {
     // Observed at parse time, before a resume's init prelude is held back.
     const firstEvent = createCliFirstEventMark(opts);
     async function* events(): AsyncGenerator<NormalizedEvent> {
-      await sandbox.mkdir(opts.cwd).catch(() => {});
-      if (opts.chatContextRoot) await sandbox.mkdir(opts.chatContextRoot).catch(() => {});
-      // The prompt is fed via stdin from a temp dotfile (inside cwd, ignored by
-      // the pull bridge) to avoid ARG_MAX on large seed prompts. Only the fixed
-      // flags reach the shell — never the model-controlled prompt text.
-      await sandbox.writeFile(promptPath, Buffer.from(opts.prompt));
-      await sandbox.writeFile(
-        settingsPath,
-        Buffer.from(JSON.stringify({ ...claudeWorkspaceSettings(opts), hooks: CLAUDE_CONFINED_PERMISSION_HOOKS })),
-      );
+      // Issued together, so a runner sends each group as one batched round trip
+      // (`RunnerRpcClient`) instead of one per call; the folders exist first.
+      await Promise.all([
+        sandbox.mkdir(opts.cwd).catch(() => {}),
+        ...(opts.chatContextRoot ? [sandbox.mkdir(opts.chatContextRoot).catch(() => {})] : []),
+      ]);
       const hasAgents = Boolean(sandboxAgents && Object.keys(sandboxAgents).length > 0);
-      if (hasAgents) await sandbox.writeFile(agentsPath, Buffer.from(JSON.stringify(sandboxAgents)));
-      // Configure the in-sandbox MCP servers (if requested) via a temp config
-      // file; --strict-mcp-config so only these are loaded.
       const hasMcp = Object.keys(mcpServers).length > 0;
-      if (hasMcp) await sandbox.writeFile(mcpConfigPath, Buffer.from(serializeClaudeSandboxMcpConfig(mcpServers)));
+      await Promise.all([
+        // The prompt is fed via stdin from a temp dotfile (inside cwd, ignored by
+        // the pull bridge) to avoid ARG_MAX on large seed prompts. Only the fixed
+        // flags reach the shell — never the model-controlled prompt text.
+        sandbox.writeFile(promptPath, Buffer.from(opts.prompt)),
+        sandbox.writeFile(
+          settingsPath,
+          Buffer.from(JSON.stringify({ ...claudeWorkspaceSettings(opts), hooks: CLAUDE_CONFINED_PERMISSION_HOOKS })),
+        ),
+        ...(hasAgents ? [sandbox.writeFile(agentsPath, Buffer.from(JSON.stringify(sandboxAgents)))] : []),
+        // Configure the in-sandbox MCP servers (if requested) via a temp config
+        // file; --strict-mcp-config so only these are loaded.
+        ...(hasMcp ? [sandbox.writeFile(mcpConfigPath, Buffer.from(serializeClaudeSandboxMcpConfig(mcpServers)))] : []),
+      ]);
 
       try {
         // The in-sandbox CLI can only --resume a session it persisted itself. A
@@ -518,6 +536,7 @@ export class ClaudeProvider implements AgentProvider {
             "--dangerously-skip-permissions",
           ];
           if (supportsClaudeEffortModel(model) && opts.reasoningEffort) flags.push("--effort", opts.reasoningEffort);
+          if (sandboxCliTextDeltasReachChat(opts.providerAuth)) flags.push("--include-partial-messages");
           // Read-only Fusion proposers (the runner sets permissionMode `plan`)
           // must not write the shared artifact even though the run is autonomous.
           // `--disallowedTools` hard-denies the file-mutating tools under
@@ -923,7 +942,8 @@ export class ClaudeProvider implements AgentProvider {
     const cliSpawnStartedAt = Date.now();
     const stream = this.queryFn({
       prompt: opts.prompt,
-      options: buildHostQueryOptions(opts, abortController, process.env, (hostProcess, mark) => {
+      // A key saved in Settings rides the same allowlist and auth scrubs as the env key.
+      options: buildHostQueryOptions(opts, abortController, withStoredServerProviderKeys(), (hostProcess, mark) => {
         const stop = createBoundedHostProcessStopper(hostProcess, "Claude", { mark });
         hostStoppers.push(stop);
         // Spawned after Stop (a resume retry): it goes the moment it exists.

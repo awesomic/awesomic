@@ -23,6 +23,7 @@ import {
   type ProjectVisibility,
   resolveProjectAccess,
 } from "@/projects/collaboration.ts";
+import type { ExternalTalentAccess } from "@/projects/external-talent-access.ts";
 import { ForbiddenError, NotFoundError } from "@/shared/errors.ts";
 import { matchedResourceAdmitter } from "../route-registry.ts";
 import type { AuthContext } from "./auth.ts";
@@ -37,8 +38,8 @@ export interface ProjectAccessContext extends AuthContext {
   projectRole: "owner" | "editor" | "viewer";
   projectVisibility: ProjectVisibility;
   projectDefaultAccess: ProjectDefaultAccess;
-  /** The viewer reaches this project only through the Marketplace grant (a Human task's primary talent). */
-  marketplaceTalentOnly: boolean;
+  /** null = not an external talent; direct grants take precedence when both kinds exist. */
+  externalTalent: ExternalTalentAccess;
   /**
    * Set only on a direct-message file route: the addressed file belongs to this DM and the
    * caller is one of its members. Absent on every project route, where a DM file never resolves.
@@ -146,10 +147,10 @@ export function createProjectAccessMiddleware(pool: PgPool) {
         // per-member project, and would refuse an entitled collaborator whose
         // own team happens to be Free.
         //
-        // The one exception is a designer — the Marketplace grant alone (`marketplaceTalentOnly`).
+        // The one exception is a designer — the Marketplace grant alone (`externalTalent`).
         // A designer always works on their own team's plan, the same team their turns bill
         // (`turn_payer_team_id`, migration 423), so the client's per-member plan never governs them.
-        const refusal = await enforcePlanWrite(pool, req, access.marketplaceTalentOnly ? ctx.teamId : access.teamId);
+        const refusal = await enforcePlanWrite(pool, req, access.externalTalent !== null ? ctx.teamId : access.teamId);
         if (refusal) return refusal;
 
         return handler(req, {
@@ -160,7 +161,7 @@ export function createProjectAccessMiddleware(pool: PgPool) {
           projectRole,
           projectVisibility: access.visibility,
           projectDefaultAccess: access.defaultAccess,
-          marketplaceTalentOnly: access.marketplaceTalentOnly,
+          externalTalent: access.externalTalent,
         });
       };
       // The marker is what lets a pre-handler policy know that guessing "the

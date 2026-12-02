@@ -107,6 +107,7 @@ describe.skipIf(!DB_AVAILABLE)("project-file workspace lifecycle against Postgre
         projectId: ids.project,
         userId: ids.user,
         projectRole: "owner",
+        externalTalent: null,
       } as ProjectAccessContext;
 
       const deletion = await handlers.deleteFile(

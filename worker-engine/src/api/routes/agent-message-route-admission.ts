@@ -27,8 +27,8 @@ import {
   parseStoredAgentModelToggles,
 } from "@/agent/provider-auth/model-toggles.ts";
 import {
-  chooseProviderAuthCandidate,
   PROVIDER_AUTH_ACCOUNT_CANDIDATE_SQL,
+  pickProviderAuthAccount,
   type SelectionAccountCandidate,
 } from "@/agent/provider-auth/selection.ts";
 import { type CursorFirstExecutionRoute, resolveCursorFirstExecutionRoute } from "@/agent/providers/cursor/routing.ts";
@@ -391,19 +391,19 @@ export async function resolvePersonalRoute(
   const providerFeatureEnabled = input.provider === "claude" ? flags.claudeEnabled : flags.codexEnabled;
   const userProviderEnabled = isAgentProviderEnabledForUser(toggles, input.provider);
   const userModelEnabled = isAgentModelEnabledForUser(toggles, input.provider, input.model);
+  // The account the worker decides this turn on: the first ready account in the
+  // person's order, whatever placement the turn lands on. Admission does not
+  // know the placement (the runtime is chosen when the worker picks the turn
+  // up), and it does not need to: the acknowledgement only gates that account,
+  // so a turn whose account lacks it keeps its native route and the worker
+  // refuses it with the terms card naming the account, on any placement. Passing
+  // over it here would route the turn by an account the worker never runs.
+  const pick =
+    providerFeatureEnabled && userProviderEnabled && userModelEnabled
+      ? pickProviderAuthAccount(accountsResult.rows, input.provider, PROVIDER_SUBSCRIPTION_MIN_RISK_ACK_VERSION)
+      : null;
   return {
-    candidate: chooseProviderAuthCandidate({
-      provider: input.provider,
-      model: input.model,
-      providerEnabled: providerFeatureEnabled && userProviderEnabled,
-      modelEnabled: userModelEnabled,
-      accounts: accountsResult.rows,
-      // Admission does not know where the turn will run (the runtime is chosen
-      // when the worker picks the turn up), so it applies the floor every
-      // placement accepts. The worker's selection is authoritative: a turn on a
-      // persistent runner that needs v2 refuses there with the terms card.
-      riskAckVersion: PROVIDER_SUBSCRIPTION_MIN_RISK_ACK_VERSION,
-    }),
+    candidate: pick?.account ?? null,
     nativeStudioFallbackReason: !userProviderEnabled
       ? "provider_disabled"
       : !userModelEnabled

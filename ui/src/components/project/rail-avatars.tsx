@@ -1,3 +1,4 @@
+import { personLabel } from "@/lib/display-email";
 import type { ChatParticipant } from "../../api/types";
 import {
   Avatar,
@@ -71,7 +72,7 @@ export function RailAvatarStack({ participants }: { participants: RailParticipan
 export function toRailParticipants(participants: ChatParticipant[]): RailParticipant[] {
   return participants.map((person) => ({
     id: person.userId,
-    name: person.name ?? person.email,
+    name: personLabel(person, "Teammate"),
     avatarUrl: person.avatarUrl ?? "",
   }));
 }

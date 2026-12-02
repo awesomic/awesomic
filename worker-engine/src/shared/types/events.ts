@@ -228,6 +228,13 @@ export interface LifecyclePayload {
   /** Frozen non-secret personal-auth failure code for deterministic recovery UI. */
   error_code?: ProviderSubscriptionErrorCode;
   /**
+   * On a `risk_ack_required` refusal only: the id of the owner's account that
+   * needs the updated terms (the first ready account in their order). An opaque
+   * id, never the label: every route that resolves it is owner-scoped, so only
+   * the owner's card can name the account.
+   */
+  account_id?: string;
+  /**
    * Set on the settled turn a free trial stopped because today's allowance ran
    * out. The chat shows the notice and renders `refills_at` in the reader's time;
    * the final day also carries `ends_at` because it has no future refill.

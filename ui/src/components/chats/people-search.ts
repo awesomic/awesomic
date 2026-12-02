@@ -1,8 +1,9 @@
 import type { ChatPerson } from "../../api/chats";
+import { displayEmail } from "../../lib/display-email";
 
 /** The name a person shows under in chat pickers: their name, else their email, else a placeholder. */
 export function chatPersonLabel(person: Pick<ChatPerson, "name" | "email">): string {
-  return person.name?.trim() || person.email || "Teammate";
+  return person.name?.trim() || displayEmail(person.email) || "Teammate";
 }
 
 /**

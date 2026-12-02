@@ -199,7 +199,7 @@ describe.skipIf(!DB_AVAILABLE)("chunk upload protocol (real postgres)", () => {
     projectRole: "owner",
     projectVisibility: "private",
     projectDefaultAccess: "view",
-    marketplaceTalentOnly: false,
+    externalTalent: null,
   });
 
   test("fences ownership, replays exact chunks, assembles once, and cleans staging", async () => {

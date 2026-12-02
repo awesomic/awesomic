@@ -13,7 +13,7 @@ import type { PgPool } from "@/db/pool.ts";
 import { buildProjectFileReadyEvent, type ProjectEventBus } from "@/events/project-event-bus.ts";
 import { candidateNamesForPath, resolveProjectFilePathEntry } from "@/project-files/project-file-path.ts";
 import { lockProjectFilePath } from "@/project-files/project-file-path-lock.ts";
-import { marketplaceTalentAuthoredChatSql } from "@/projects/collaboration.ts";
+import { externalTalentAuthoredChatSql } from "@/projects/external-talent-access.ts";
 import { createLogger } from "@/shared/logger.ts";
 import type { StorageDriver } from "@/storage/driver.ts";
 import { buildFileKey, getStorageDriver } from "@/storage/index.ts";
@@ -860,7 +860,7 @@ export async function syncWorkspaceFileToProjectFiles(
 
 async function loadTaskProject(queryable: Queryable, taskId: string): Promise<TaskProjectRow> {
   const result = await queryable.query<TaskProjectRow>(
-    `SELECT id, team_id, project_id, created_by, ${marketplaceTalentAuthoredChatSql("tasks")} AS marketplace_talent_chat
+    `SELECT id, team_id, project_id, created_by, ${externalTalentAuthoredChatSql("tasks")} AS marketplace_talent_chat
        FROM tasks
       WHERE id = $1`,
     [taskId],

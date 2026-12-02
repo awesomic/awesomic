@@ -22,8 +22,9 @@ import type {
 } from "@/api/agent-session";
 import { sendCommentsToAI } from "@/api/comments";
 import type { Skill } from "@/api/skills";
+import { ComposerSettingsCard } from "@/components/project/new-chat-mobile/composer-settings-card";
 import { useMobileViewport } from "@/components/project/recents-mobile/use-mobile-viewport";
-import { MobileChatPickerRow } from "@/components/prompt/composer-mobile/MobileChatPickerRow";
+import { useResponsibilitySwitchShown } from "@/components/project/use-responsibility-switch-shown";
 import {
   MobileComposerAddButton,
   MobileComposerAddDrawer,
@@ -35,6 +36,7 @@ import {
   mobileComposerSurfaceClass,
 } from "@/components/prompt/composer-mobile/mobile-composer-surface";
 import { useCloseOnShellSwitch } from "@/components/prompt/composer-mobile/use-close-on-shell-switch";
+import { NEW_CHAT_ROW_MIN_SCALE, newChatRowTrackRem } from "@/components/prompt/composer-mobile/use-fit-row-scale";
 import { useMobileComposerCollapse } from "@/components/prompt/composer-mobile/use-mobile-composer-collapse";
 import { useMobileComposerDock } from "@/components/prompt/composer-mobile/use-mobile-composer-dock";
 import { AgentModelSelector } from "@/components/task-settings/AgentModelSelector";
@@ -313,10 +315,7 @@ export function AgentPromptBar({
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceAnalyser, setVoiceAnalyser] = useState<AnalyserNode | null>(null);
   const [pendingVoiceStart, setPendingVoiceStart] = useState(false);
-  const [modelSheetOpen, setModelSheetOpen] = useState(false);
-  const [modelSheetView, setModelSheetView] = useState<"root" | "image" | "video">("root");
-  const [effortSheetOpen, setEffortSheetOpen] = useState(false);
-  const [contextSheetOpen, setContextSheetOpen] = useState(false);
+  const [settingsCardOpen, setSettingsCardOpen] = useState(false);
   const [addSheetOpen, setAddSheetOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const handlePromptAttachmentLimit = useCallback(() => {
@@ -1140,12 +1139,12 @@ export function AgentPromptBar({
   );
 
   const mobileViewport = useMobileViewport();
-  // The picker sheets live in the phone branch only; a fold or unfold must not
-  // leave one latched open to pop back on the next switch.
+  // Only the phone row reads it; on desktop no project in view is looked up for it.
+  const newChatSwitchShown = useResponsibilitySwitchShown(mobileViewport ? projectId : null);
+  // The settings card and the add sheet live in the phone branch only; a fold or
+  // unfold must not leave one latched open to pop back on the next switch.
   useCloseOnShellSwitch(mobileViewport, () => {
-    setModelSheetOpen(false);
-    setEffortSheetOpen(false);
-    setContextSheetOpen(false);
+    setSettingsCardOpen(false);
     setAddSheetOpen(false);
   });
   const onKeyDown = useCallback(
@@ -1239,7 +1238,7 @@ export function AgentPromptBar({
     onPointerDown: onComposerPointerDown,
   } = useMobileComposerCollapse({
     enabled: mobileViewport,
-    drawerOpen: modelSheetOpen || effortSheetOpen || contextSheetOpen || addSheetOpen,
+    drawerOpen: settingsCardOpen || addSheetOpen,
     focusEditor: focusComposerEditor,
   });
   const mobileDockRef = useRef<HTMLFormElement>(null);
@@ -1304,10 +1303,16 @@ export function AgentPromptBar({
     () => (
       // Always reachable while the agent runs — even mid-dictation — so voice
       // recording never hides the only way to pause the agent.
-      // Round on every screen: the phone's round Send beside it, Maia's round actions on desktop.
-      <AgentPauseButton key="stop" onStop={stop} pausing={pausing} disabled={disabled || !onStop} round />
+      // Round on every screen: a soft circle in the phone row beside its round Send, Maia's round actions on desktop.
+      <AgentPauseButton
+        key="stop"
+        onStop={stop}
+        pausing={pausing}
+        disabled={disabled || !onStop}
+        shape={mobileViewport ? "row" : "round"}
+      />
     ),
-    [disabled, onStop, pausing, stop],
+    [disabled, mobileViewport, onStop, pausing, stop],
   );
 
   const editorSurface = (
@@ -1497,8 +1502,11 @@ export function AgentPromptBar({
             />
           }
           {...(running || sending ? { stopAction: pauseButton } : {})}
+          // The Recents composer's row: Add, the settings capsule, then mic and a round Send.
           singleActionRow
-          voiceMenuSize="lg"
+          rowTrackRem={newChatRowTrackRem(newChatSwitchShown)}
+          addButtonFirst
+          minRowScale={NEW_CHAT_ROW_MIN_SCALE}
           onExpandForVoice={expandForVoice}
           onSubmit={submitMobilePrompt}
           onVoiceTranscript={handleVoiceTranscript}
@@ -1507,35 +1515,33 @@ export function AgentPromptBar({
           onVoiceAutoStartConsumed={consumeVoiceAutoStart}
           onVoiceError={setError}
           settingsRow={
-            <MobileChatPickerRow
-              sending={sending}
-              running={running}
+            <ComposerSettingsCard
+              talentMode={null}
+              project={null}
+              open={settingsCardOpen}
+              onOpenChange={setSettingsCardOpen}
+              // Context (and Compact) stays reachable in every state, as the old context sheet was;
+              // Model and Effort hold whenever the desktop toolbar's model picker does.
+              disabled={false}
+              agentSettingsLocked={inputDisabled || running}
+              editorRef={editorRef}
               model={model}
               favoriteModel={favoriteModel ?? null}
-              reasoningEffort={selectedReasoningEffort}
-              fixedReasoningEffort={fixedReasoningEffort}
               defaultImageModel={defaultImageModel}
               defaultVideoModel={defaultVideoModel}
+              modelGroups={mobileModelGroups}
+              onModelChange={onModelChange}
+              onFavoriteModelChange={onFavoriteModelChange ?? onModelChange}
+              onDefaultImageModelChange={setDefaultImageModel}
+              onDefaultVideoModelChange={setDefaultVideoModel}
+              reasoningEffort={selectedReasoningEffort}
+              fixedReasoningEffort={fixedReasoningEffort}
+              onReasoningEffortChange={handleReasoningEffortChange}
               contextStats={contextStats ?? null}
               loadedSkills={loadedSkills}
               {...(sessionSpendUsd !== undefined ? { sessionSpendUsd } : {})}
               {...(onCompact ? { onCompact } : {})}
               {...(compacting ? { compacting } : {})}
-              modelGroups={mobileModelGroups}
-              modelSheetOpen={modelSheetOpen}
-              modelSheetView={modelSheetView}
-              effortSheetOpen={effortSheetOpen}
-              contextSheetOpen={contextSheetOpen}
-              editorRef={editorRef}
-              setModelSheetOpen={setModelSheetOpen}
-              setModelSheetView={setModelSheetView}
-              setEffortSheetOpen={setEffortSheetOpen}
-              setContextSheetOpen={setContextSheetOpen}
-              onModelChange={onModelChange}
-              onFavoriteModelChange={onFavoriteModelChange ?? onModelChange}
-              onReasoningEffortChange={handleReasoningEffortChange}
-              setDefaultImageModel={setDefaultImageModel}
-              setDefaultVideoModel={setDefaultVideoModel}
             />
           }
         />

@@ -32,9 +32,8 @@ export function mobileComposerSurfaceClass(collapsed: boolean): string {
  * they name what is picked there, the way the desktop toolbar does. Regular
  * phones keep the icons: their row is already fitted to the width.
  *
- * The width override is `!` because inside a chat an unlayered phone rule
- * (`[data-chat-settings-row] [data-composer-setting]`, index.css) sizes these
- * buttons as squares, and an unlayered rule outranks any utility.
+ * The width override is `!` so it wins over the buttons' own square `size-9`,
+ * whichever of the two utilities the stylesheet emits last.
  */
 export const WIDE_PHONE_LABELLED_SETTING_CLASS =
   "phone-wide:w-auto! phone-wide:gap-1.5 phone-wide:px-2.5 phone-landscape-wide:w-auto! phone-landscape-wide:gap-1.5 phone-landscape-wide:px-2.5";

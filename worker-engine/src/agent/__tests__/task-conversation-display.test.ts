@@ -1260,6 +1260,39 @@ describe("a failed turn's provider-auth card fields", () => {
     ).not.toHaveProperty("auth_source");
   });
 
+  // 2026-11-30: the card did not say which account needed the terms, so its owner
+  // accepted them on the wrong one. The id rides behind its own opt-in: a reader
+  // on the first opt-in parses the failure object strictly.
+  test("a terms refusal's account id reaches only a reader that asks for it, and only as an id", () => {
+    const accountId = randomUUID();
+    const withAccount = refused({ account_id: accountId });
+    const failureOf = (options: Parameters<typeof serializeTaskConversationRow>[1], target = withAccount) =>
+      (serializeTaskConversationRow(target, options) as unknown as Record<string, Record<string, unknown>>)
+        .provider_auth_failure;
+    expect(failureOf({ includeProviderAuthFailure: true })).toEqual({
+      error_code: "risk_ack_required",
+      provider: "claude",
+      session_id: sessionId,
+      parent_id: parentId,
+    });
+    expect(failureOf({ includeProviderAuthFailure: true, includeProviderAuthAccount: true })).toEqual({
+      error_code: "risk_ack_required",
+      provider: "claude",
+      account_id: accountId,
+      session_id: sessionId,
+      parent_id: parentId,
+    });
+    // The second opt-in alone sends nothing; another code or a malformed id sends no id.
+    expect(serializeTaskConversationRow(withAccount, { includeProviderAuthAccount: true })).not.toHaveProperty(
+      "provider_auth_failure",
+    );
+    const both = { includeProviderAuthFailure: true, includeProviderAuthAccount: true };
+    expect(failureOf(both, refused({ account_id: accountId, error_code: "auth_expired" }))).not.toHaveProperty(
+      "account_id",
+    );
+    expect(failureOf(both, refused({ account_id: "Work proxy" }))).not.toHaveProperty("account_id");
+  });
+
   test("an older reader, a non-error row, an unknown code or a missing root message get today's row", () => {
     const today = { type: "lifecycle", status: "error" };
     expect(serializeTaskConversationRow(refused())).toMatchObject(today);

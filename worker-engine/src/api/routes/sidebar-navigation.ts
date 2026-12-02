@@ -9,11 +9,10 @@ import {
   effectiveCollaboratorSql,
   legacyCreatorTaskExistsSql,
   loadChatParticipantSummaries,
-  marketplaceAssignmentGrantSql,
-  marketplaceTalentChatScopeSql,
   projectTeamMemberSql,
   teamMembershipSql,
 } from "@/projects/collaboration.ts";
+import { externalTalentChatScopeSql, externalTalentGrantSql } from "@/projects/external-talent-access.ts";
 import { viewerScopeSql } from "@/projects/viewer-scope.ts";
 import { isValidUUID, ValidationError } from "@/shared/index.ts";
 import { taskOwnedBySql } from "@/tasks/task-ownership-sql.ts";
@@ -223,7 +222,7 @@ personal_authorized_project_ids AS (
          ) AS can_rename,
          -- The client's team name, for a talent who works here through the Marketplace grant alone.
          CASE
-           WHEN NOT ${teamMembershipSql("p.team_id", "$1")} AND ${marketplaceAssignmentGrantSql("p.id", "$1")}
+           WHEN NOT ${teamMembershipSql("p.team_id", "$1")} AND ${externalTalentGrantSql("p.id", "$1")}
              THEN (SELECT client_team.name FROM teams client_team WHERE client_team.id = p.team_id)
          END AS client_name
     FROM projects p
@@ -271,7 +270,7 @@ personal_authorized_project_ids AS (
      AND (
        $2::text = 'admin'
        OR ${projectTeamMemberSql("p.team_id", "$1", "$3::uuid")}
-       OR ${marketplaceAssignmentGrantSql("p.id", "$1")}
+       OR ${externalTalentGrantSql("p.id", "$1")}
      )
 ),
 authorized_personal_projects AS (
@@ -317,7 +316,7 @@ function sidebarChatSql(alias: string): string {
     OR ${alias}.id IN (SELECT smt.task_id FROM marketplace_tasks smt WHERE smt.primary_talent_user_id = $1)
     OR (${alias}.source = 'agent' AND ${alias}.marketplace_task_id IN (
       SELECT smt.marketplace_task_id FROM marketplace_tasks smt WHERE smt.primary_talent_user_id = $1)))
-    AND ${marketplaceTalentChatScopeSql(alias, "$1")}`;
+    AND ${externalTalentChatScopeSql(alias, "$1")}`;
 }
 
 function authParams(ctx: AuthContext): unknown[] {

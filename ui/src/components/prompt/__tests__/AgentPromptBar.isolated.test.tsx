@@ -185,6 +185,18 @@ const uiStubs = {
   PopoverHeader: uiPassthrough,
   PopoverTitle: uiPassthrough,
   PopoverTrigger: uiPassthrough,
+  // The phone settings card: its tabs and searchable pickers render flat, every panel at once.
+  Tabs: uiPassthrough,
+  TabsContent: uiPassthrough,
+  TabsList: uiPassthrough,
+  TabsTrigger: uiPassthrough,
+  Command: uiPassthrough,
+  CommandEmpty: uiPassthrough,
+  CommandGroup: uiPassthrough,
+  CommandInput: () => null,
+  CommandItem: uiPassthrough,
+  CommandList: uiPassthrough,
+  CommandSeparator: () => null,
   Textarea: (props: TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea {...props} />,
   Tooltip: uiPassthrough,
   TooltipContent: uiPassthrough,
@@ -546,7 +558,8 @@ describe("AgentPromptBar pause control", () => {
       // both instances would answer the same auto-start with their own
       // microphone session.
       expect(voiceControls).toBe(1);
-      expect(html).toContain('data-hide-device-selector="0"');
+      // The phone row is the Recents composer's: the mic stands alone, without the device chooser.
+      expect(html).toContain('data-hide-device-selector="1"');
       expect(html).toMatch(/<form[^>]*class="[^"]*bg-background/);
       expect(html).not.toMatch(/<form[^>]*class="[^"]*bg-background\/80/);
       expect(html).not.toMatch(/<form[^>]*class="[^"]*backdrop-blur/);

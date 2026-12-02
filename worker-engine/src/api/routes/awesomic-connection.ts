@@ -97,6 +97,8 @@ function view(connection: AwesomicConnection, ctx: AuthContext, awesomicUrl: str
     awesomic_url: awesomicUrl,
     status: connection.status,
     can_manage: admin,
+    // No current reader: the forced first-run Connect step is gone (#5493). Kept for one release
+    // because the previous UI bundle, still open in tabs during an update, requires the field.
     step_required: admin && connection.status === "pending",
     team_id: connection.teamId,
     connected_by: admin ? connection.connectedBy : null,

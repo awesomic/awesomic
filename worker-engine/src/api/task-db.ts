@@ -26,13 +26,8 @@ import {
   readableTaskMessagePredicateSql,
 } from "@/lib/readable-chat-message.ts";
 import { briefPreviewSql, lastMessagePreviewSql } from "@/lib/task-list-preview.ts";
-import {
-  type ChatViewerPredicate,
-  chatViewerPredicateSql,
-  marketplaceAssignmentGrantSql,
-  marketplaceTalentChatScopeSql,
-  teamMembershipSql,
-} from "@/projects/collaboration.ts";
+import { type ChatViewerPredicate, chatViewerPredicateSql, teamMembershipSql } from "@/projects/collaboration.ts";
+import { externalTalentChatScopeSql, externalTalentGrantSql } from "@/projects/external-talent-access.ts";
 import { WorkerError } from "@/shared/index.ts";
 import { createLogger } from "@/shared/logger.ts";
 
@@ -396,7 +391,7 @@ export function createTaskStore(pool: PgPool) {
     /**
      * A talent on the Marketplace grant alone: the chats tied to the Human tasks they are the
      * primary talent of (those tasks themselves and the chats migration 382 ties to them) are
-     * the only project chats `marketplaceTalentChatScopeSql` lets them see, so the list reads
+     * the only project chats `externalTalentChatScopeSql` lets them see, so the list reads
      * those two sets by index instead of walking every chat of a big client project. It only
      * bounds the read: `viewer` still decides each row. Not combined with `teamId` or `ownedBy`.
      */
@@ -859,7 +854,7 @@ export function createTaskStore(pool: PgPool) {
         chatViewerPredicateSql("t", `$${userIdx}::uuid`, `$${params.length - 1}::uuid`, `$${params.length}::text`),
       );
       // A talent on the Marketplace grant alone sees only their task's chats in that project.
-      conditions.push(marketplaceTalentChatScopeSql("t", `$${userIdx}::uuid`));
+      conditions.push(externalTalentChatScopeSql("t", `$${userIdx}::uuid`));
       // A talent on the Marketplace grant alone sees which client a project chat belongs to.
       clientNameSelect = `(
         SELECT client_team.name
@@ -867,7 +862,7 @@ export function createTaskStore(pool: PgPool) {
           JOIN teams client_team ON client_team.id = client_project.team_id
          WHERE client_project.id = t.project_id
            AND NOT ${teamMembershipSql("client_project.team_id", `$${userIdx}::uuid`)}
-           AND ${marketplaceAssignmentGrantSql("client_project.id", `$${userIdx}::uuid`)}
+           AND ${externalTalentGrantSql("client_project.id", `$${userIdx}::uuid`)}
       ) AS client_name`;
     }
 

@@ -1,5 +1,6 @@
 import type { ProjectActivityEntry } from "@/api/projects";
 import { Badge } from "@/components/ui";
+import { displayEmail } from "@/lib/display-email";
 import { relativeTimeCompact } from "@/lib/relative-time";
 
 interface ProjectActivityFeedProps {
@@ -30,7 +31,7 @@ function ActivityList({ activity }: { activity: ProjectActivityEntry[] }) {
             <span className="shrink-0 text-xs text-muted-foreground">{relativeTimeCompact(entry.createdAt)}</span>
           </div>
           <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-            <span>{entry.actorName || entry.actorEmail || "System"}</span>
+            <span>{entry.actorName || displayEmail(entry.actorEmail) || "System"}</span>
             <span className="text-muted-foreground/60">•</span>
             <span className="capitalize">{entry.entityKind}</span>
           </div>

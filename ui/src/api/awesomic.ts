@@ -9,10 +9,9 @@ const ConnectionSchema = v.variant("enabled", [
   v.object({
     enabled: v.literal(true),
     awesomicUrl: v.string(),
-    /** `pending`: the owner has not connected or skipped yet (the first-run step shows). */
+    /** `pending`: the owner has not connected or skipped yet (the banner and unlock blocks show). */
     status: v.picklist(["pending", "connected", "disconnected"]),
     canManage: v.boolean(),
-    stepRequired: v.boolean(),
     teamId: v.nullable(v.string()),
     connectedBy: v.nullable(v.object({ name: v.nullable(v.string()), email: v.string() })),
     connectedAt: v.nullable(v.string()),

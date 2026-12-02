@@ -1377,6 +1377,7 @@ describe("syncWorkspaceToProjectFiles", () => {
       projectId: FakePool.projectId,
       userId: "99999999-9999-4999-8999-999999999999",
       projectRole: "owner",
+      externalTalent: null,
     } as ProjectAccessContext;
 
     await handlers.deleteFile(new Request(`http://x/files/${about.id}`), access);

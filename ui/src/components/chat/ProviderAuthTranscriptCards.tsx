@@ -6,6 +6,7 @@ import { sendMessage } from "../../api/agent-session";
 import { PROVIDER_AUTH_SOURCES } from "../../api/provider-auth-contract";
 import {
   getProviderSubscriptionProvenance,
+  listProviderSubscriptionAccounts,
   type ProviderSubscriptionProvenance,
 } from "../../api/provider-subscriptions";
 import { CREDITS_NAME } from "../../lib/credits-name";
@@ -52,8 +53,34 @@ export function ProviderAuthFailureCard({
     };
   }, [envelope.parentId, envelope.sessionId, payload.type]);
 
+  // A terms refusal names the account it is about by id only. Its owner (the
+  // provenance read answers only them) looks the label up in their own account
+  // list, so nobody else viewing the chat ever sees it.
+  const termsAccountId =
+    payload.type === "lifecycle" && payload.errorCode === "risk_ack_required" ? (payload.accountId ?? null) : null;
+  const isOwner = ownerProvenance !== null;
+  const [ownerAccountLabel, setOwnerAccountLabel] = useState<string | null>(null);
+  useEffect(() => {
+    let active = true;
+    setOwnerAccountLabel(null);
+    if (!isOwner || !termsAccountId)
+      return () => {
+        active = false;
+      };
+    void listProviderSubscriptionAccounts()
+      .then((accounts) => {
+        if (active) setOwnerAccountLabel(accounts.find((account) => account.id === termsAccountId)?.label ?? null);
+      })
+      .catch(() => {
+        if (active) setOwnerAccountLabel(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOwner, termsAccountId]);
+
   if (payload.type !== "lifecycle" || !payload.errorCode) return null;
-  const copy = providerAuthFailureCopy(payload.errorCode, payload.provider, ownerProvenance !== null, payload.event);
+  const copy = providerAuthFailureCopy(payload.errorCode, payload.provider, isOwner, payload.event, ownerAccountLabel);
   if (!copy) return null;
   const retry = async (source: "personal" | "studio") => {
     if (!taskId || !originalPrompt || !payload.provider || !envelope.parentId) return;
@@ -113,7 +140,7 @@ export function ProviderAuthFailureCard({
           ) : null}
           {copy.settingsHref ? (
             <Button asChild size="sm" variant={retryAvailable ? "outline" : "default"}>
-              <Link to={copy.settingsHref}>Manage in Agent Settings</Link>
+              <Link to={copy.settingsHref}>Manage in Models settings</Link>
             </Button>
           ) : null}
         </div>

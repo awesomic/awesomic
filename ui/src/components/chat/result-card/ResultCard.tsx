@@ -4,6 +4,7 @@ import type { ReactElement } from "react";
 import { buildFileDownloadUrl } from "../../../api/cwd-files";
 import type { NextStep, TurnResult } from "../../../api/turn-result";
 import { DownloadIcon } from "../../icons";
+import { UpdateCard } from "../../shared/update-card";
 import { Button } from "../../ui";
 import { ChatImageGrid, chatImageLayoutFor } from "../chat-image";
 import { WorkspaceImagePreviewCard } from "../WorkspaceImagePreviewCard";
@@ -67,16 +68,19 @@ export function ResultCard({
     // The preview opens full screen at once, not beside the chat.
     const open = () => (openFullscreen ? openFullscreen(result.main.path, sessionId) : onOpenPath(result.main.path));
     return (
-      <section
-        aria-label={copy.title}
-        data-testid="result-card"
-        className="relative mt-3 flex w-full min-w-0 flex-col gap-2"
-      >
-        {confetti}
-        <ResultPreview sessionId={sessionId} kind={kind} path={result.main.path} label={copy.title} onOpen={open} />
-        <div className="flex flex-wrap items-center gap-2">
-          {feedback}
-          <div className="ml-auto flex items-center gap-2">
+      <UpdateCard
+        label={copy.title}
+        testId="result-card"
+        className="relative mt-3"
+        preview={
+          <>
+            {confetti}
+            <ResultPreview sessionId={sessionId} kind={kind} path={result.main.path} label={copy.title} onOpen={open} />
+          </>
+        }
+        feedback={feedback}
+        actions={
+          <>
             <Button size="sm" onClick={open}>
               <Eye />
               Open preview
@@ -87,10 +91,10 @@ export function ResultCard({
                 Publish
               </Button>
             ) : null}
-          </div>
-        </div>
-        {next}
-      </section>
+          </>
+        }
+        footer={next}
+      />
     );
   }
 
@@ -100,37 +104,40 @@ export function ResultCard({
     // The reply shows the pictures itself and the person can only look: nothing is left to draw.
     if (!showMedia && !feedback && !next && kind !== "image") return null;
     return (
-      <section
-        aria-label={copy.title}
-        data-testid="result-card"
-        className="relative mt-3 flex w-full min-w-0 flex-col gap-2"
-      >
-        {confetti}
-        {/* The row is as wide as the picture, so Download sits at the picture's right edge, not the chat's. */}
-        <div className={mediaColumnVariants({ fit: kind === "image" ? "image" : "set" })}>
-          {showMedia ? (
-            <ChatImageGrid count={images.length}>
-              {images.map((path) => (
-                <WorkspaceImagePreviewCard key={path} sessionId={sessionId} path={path} layout={layout} />
-              ))}
-            </ChatImageGrid>
-          ) : null}
-          {feedback || kind === "image" ? (
-            <div className="flex items-center gap-2">
-              {feedback}
-              {kind === "image" ? (
-                <Button asChild size="sm" variant="outline" className="ml-auto">
-                  <a href={buildFileDownloadUrl(sessionId, result.main.path)} download>
-                    <DownloadIcon />
-                    Download
-                  </a>
-                </Button>
+      <UpdateCard
+        label={copy.title}
+        testId="result-card"
+        className="relative mt-3"
+        preview={
+          <>
+            {confetti}
+            {/* The row is as wide as the picture, so Download sits at the picture's right edge, not the chat's. */}
+            <div className={mediaColumnVariants({ fit: kind === "image" ? "image" : "set" })}>
+              {showMedia ? (
+                <ChatImageGrid count={images.length}>
+                  {images.map((path) => (
+                    <WorkspaceImagePreviewCard key={path} sessionId={sessionId} path={path} layout={layout} />
+                  ))}
+                </ChatImageGrid>
+              ) : null}
+              {feedback || kind === "image" ? (
+                <div className="flex items-center gap-2">
+                  {feedback}
+                  {kind === "image" ? (
+                    <Button asChild size="sm" variant="outline" className="ml-auto">
+                      <a href={buildFileDownloadUrl(sessionId, result.main.path)} download>
+                        <DownloadIcon />
+                        Download
+                      </a>
+                    </Button>
+                  ) : null}
+                </div>
               ) : null}
             </div>
-          ) : null}
-        </div>
-        {next}
-      </section>
+          </>
+        }
+        footer={next}
+      />
     );
   }
 

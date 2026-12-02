@@ -1,3 +1,4 @@
+import { serverProviderKey } from "@/shared/server-provider-keys.ts";
 import { syncLegacyTaskWorkItem, withWorkItemTransaction } from "@/tasks/work-item-dual-write.ts";
 /**
  * Fire-and-forget chat-title upkeep after a user turn.
@@ -99,7 +100,7 @@ export function createTitleRegenTrigger(deps: TitleUpdaterDeps): TitleRegenTrigg
 
 /** Exposed for tests + the optional CLI path. Returns the new title, or null when it stays as is. */
 export async function regenerateTitle(deps: TitleUpdaterDeps, input: TitleRegenInput): Promise<string | null> {
-  if (!deps.client && !(deps.apiKey ?? process.env.ANTHROPIC_API_KEY)) {
+  if (!deps.client && !(deps.apiKey ?? serverProviderKey("anthropic"))) {
     return null;
   }
 

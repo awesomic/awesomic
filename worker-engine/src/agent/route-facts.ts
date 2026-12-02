@@ -40,6 +40,7 @@ import { isTurnIsolated } from "@/monitoring/cursor/health.ts";
 import { PROJECT_FILES_MCP_SERVER } from "@/project-files/agent-project-file-sync-contract.ts";
 import { getManagedCodexUpstream } from "@/sandbox/proxy/managed-codex-upstream.ts";
 import { cursorProviderEnabled, loadConfigSafe } from "@/shared/config.ts";
+import { withStoredServerProviderKeys } from "@/shared/server-provider-keys.ts";
 import type { AgentProviderId } from "@/shared/types/events.ts";
 import { SOMIC_SCHEDULE_MCP_SERVER } from "./capabilities/schedule-tool.ts";
 import { STUDIO_DOCS_MCP_SERVER } from "./capabilities/studio-docs-tool.ts";
@@ -78,7 +79,10 @@ export const TOOL_CAPABILITY_MCP_SERVER: Readonly<Record<ToolCapability, string>
  *
  * Schedules never carry personal credentials (`start-scheduled-turn.ts`), so
  * the service credential in the worker's own environment is the exact one the
- * fire will use. Only presence is read — never a value, never a log.
+ * fire will use. A key an admin saved in Settings counts as if it were in that
+ * environment under the same name (`withStoredServerProviderKeys`): Anthropic
+ * for claude, OpenAI for codex, OpenRouter for opencode. Only presence is
+ * read — never a value, never a log.
  */
 const PROVIDER_CREDENTIAL_ENV_KEYS: Readonly<Record<AgentProviderId, readonly string[]>> = Object.freeze({
   claude: ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"],
@@ -109,8 +113,9 @@ export function providerAuthAvailable(
   provider: AgentProviderId,
   env: Record<string, string | undefined> = process.env,
 ): boolean {
+  const withStored = withStoredServerProviderKeys(env);
   return PROVIDER_CREDENTIAL_ENV_KEYS[provider].some((key) => {
-    const value = env[key];
+    const value = withStored[key];
     return typeof value === "string" && value.length > 0;
   });
 }

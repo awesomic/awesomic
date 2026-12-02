@@ -1457,7 +1457,7 @@ describe("TaskConversationTimeline provider errors", () => {
     const row = document.querySelector('[data-testid="provider-error-message"]');
     expect(row?.textContent).toContain("Your proxy rejected its token");
     expect(row?.textContent).not.toContain("OpenAI");
-    expect(row?.querySelector('a[href="/settings/agent#ai-accounts"]')?.textContent).toBe("Manage in Agent Settings");
+    expect(row?.querySelector('a[href="/settings/models#ai-accounts"]')?.textContent).toBe("Manage in Models settings");
   });
 
   it("renders the same provider attribution and verbatim message after reload", () => {

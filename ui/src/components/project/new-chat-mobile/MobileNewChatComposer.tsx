@@ -69,7 +69,6 @@ export const MobileNewChatComposer = memo(function MobileNewChatComposer(props: 
       editorAuxNode={editorAuxNode}
       addButton={addButton}
       addDrawer={mobileAddDrawer}
-      hideVoiceDeviceSelector
       submitLabel={NEW_TASK_SUBMIT_LABEL}
       submitAriaLabel={NEW_TASK_SUBMIT_ARIA_LABEL}
       onExpandForVoice={handleExpandForVoice}
@@ -84,7 +83,6 @@ export const MobileNewChatComposer = memo(function MobileNewChatComposer(props: 
       addButtonFirst
       dictationTakesRow
       minRowScale={NEW_CHAT_ROW_MIN_SCALE}
-      sendIcon="up"
       settingsRow={settingsRow}
     />
   );

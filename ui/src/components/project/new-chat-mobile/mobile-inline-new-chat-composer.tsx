@@ -166,13 +166,11 @@ export function MobileInlineNewChatComposer({
   const [modelSheetOpen, setModelSheetOpen] = useState(false);
   const [modelSheetView, setModelSheetView] = useState<"root" | "image" | "video">("root");
   const [effortSheetOpen, setEffortSheetOpen] = useState(false);
-  const [contextSheetOpen, setContextSheetOpen] = useState(false);
   const noEditor = useRef<PromptComposerEditorHandle | null>(null);
   // Turning the phone swaps the sheets for the menu; one left open must not pop back.
   useCloseOnShellSwitch(sideways, () => {
     setModelSheetOpen(false);
     setEffortSheetOpen(false);
-    setContextSheetOpen(false);
   });
 
   const responsibilityMenu = showResponsibilitySwitch ? (
@@ -400,17 +398,13 @@ export function MobileInlineNewChatComposer({
       />
       <MobileComposerSettingsDrawers
         effortSheetOpen={effortSheetOpen}
-        contextSheetOpen={contextSheetOpen}
         submitting={settingsDisabled}
         creatingBusy={false}
         reasoningEffort={savedReasoningEffort}
         fixedReasoningEffort={fixedReasoningEffort}
         model={model}
-        // A new chat has no context to show yet.
-        contextStats={null}
         editorRef={editorRef ?? noEditor}
         setEffortSheetOpen={setEffortSheetOpen}
-        setContextSheetOpen={setContextSheetOpen}
         persistReasoningEffort={onReasoningEffortChange}
       />
     </>

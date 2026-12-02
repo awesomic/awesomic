@@ -6,6 +6,7 @@ import { QrApproveForm, type QrApproveOutcome, QrApproveOutcomeView } from "@/co
 import { Alert, AlertDescription, Button, Card, CardContent, Skeleton } from "@/components/ui";
 import { useNow } from "@/hooks/use-qr-login";
 import type { QrApproveRouteState } from "@/hooks/use-qr-scan";
+import { accountLabel } from "@/lib/display-email";
 import { STUDIO_HOME_PATH } from "@/lib/new-task-draft";
 import { environmentName, formatRequestedAgo, parseQrFragment } from "@/lib/qr-login-code";
 import { useAuthStore } from "@/stores/auth-store";
@@ -122,7 +123,7 @@ function QrApproveScreen({ code }: { code: string }) {
         <h1 className="font-heading text-xl font-semibold text-foreground">Sign in on {request.deviceLabel}?</h1>
         <p className="text-sm text-muted-foreground">Requested {formatRequestedAgo(request.createdAt, now)}</p>
         <p className="text-sm text-muted-foreground">
-          as <span className="font-medium text-foreground">{user.email}</span> on{" "}
+          as <span className="font-medium text-foreground">{accountLabel(user)}</span> on{" "}
           {environmentName(window.location.origin)}
         </p>
       </div>

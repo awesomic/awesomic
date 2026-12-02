@@ -3,7 +3,7 @@
  * any provider instead of crashing. Checked for every native provider that reads
  * a Studio key (claude, codex, opencode). Awesomic Production keeps today's
  * sign-in sentence; a self-hosted Studio (instance-defaults `awesomicUrl` set)
- * names the keys to add (`refusal-copy.ts`, pinned by the edition's public-only
+ * points to Settings → Models (`refusal-copy.ts`, pinned by the edition's public-only
  * test under oss/public).
  */
 

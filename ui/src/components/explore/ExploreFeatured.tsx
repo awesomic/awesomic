@@ -5,6 +5,7 @@ import { getAppsCatalog } from "@/api/apps";
 import { type ExploreCard, fetchExploreFeatured } from "@/api/explore";
 import { fetchGalleryItem, type GalleryItem } from "@/api/gallery";
 import { getMcpServer } from "@/api/mcp";
+import { AwesomicUnlock } from "@/components/awesomic/AwesomicUnlock";
 import { GalleryCard } from "@/components/gallery/GalleryCard";
 import { galleryMediaUrl, galleryPosterImageProps } from "@/components/gallery/use-gallery-video-playback";
 import { SkillCoverThumb } from "@/components/skills/skill-cover-media";
@@ -263,11 +264,17 @@ export function ExploreFeatured() {
     );
   if (items.length === 0)
     return (
-      <ExploreEmpty
-        title="Nothing featured yet"
-        {...(MADE_WITH_AWESOMIC_VISIBLE
-          ? { action: { label: "Browse Made with Awesomic", onClick: () => navigate("/explore?type=made") } }
-          : {})}
+      // A self-hosted Studio not connected to Awesomic: the empty list is the moment to say what connecting brings.
+      <AwesomicUnlock
+        kind="featured"
+        fallback={
+          <ExploreEmpty
+            title="Nothing featured yet"
+            {...(MADE_WITH_AWESOMIC_VISIBLE
+              ? { action: { label: "Browse Made with Awesomic", onClick: () => navigate("/explore?type=made") } }
+              : {})}
+          />
+        }
       />
     );
 

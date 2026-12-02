@@ -80,7 +80,7 @@ describe("studioErrorNotice", () => {
     expect(studioErrorNotice({ causeCode: "custom_proxy_auth_rejected", message: "401" })).toEqual({
       title: "Your proxy rejected its token",
       body: "Studio sent this turn through your custom proxy and the proxy answered 401 Unauthorized. If it keeps happening, disconnect the proxy in Agent Settings and connect it again with its current token, or move another account above it.",
-      settingsHref: "/settings/agent#ai-accounts",
+      settingsHref: "/settings/models#ai-accounts",
     });
   });
 

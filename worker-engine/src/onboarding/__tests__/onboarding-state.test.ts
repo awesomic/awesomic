@@ -11,6 +11,16 @@ describe("parseOnboardingPatch", () => {
     });
   });
 
+  test("accepts the invite_team flag the first-run build card marks", () => {
+    expect(parseOnboardingPatch({ invite_team: "done" }, NOW)).toEqual({
+      invite_team: { status: "done", at: NOW.toISOString() },
+    });
+    expect(parseOnboardingPatch({ invite_team: "skipped", welcome: "done" }, NOW)).toEqual({
+      invite_team: { status: "skipped", at: NOW.toISOString() },
+      welcome: { status: "done", at: NOW.toISOString() },
+    });
+  });
+
   test.each([
     [null],
     [[]],
@@ -33,6 +43,12 @@ describe("parseStoredOnboarding", () => {
         notify_designer_replies: true,
       }),
     ).toEqual({ welcome: { status: "done", at: "2026-09-01T00:00:00Z" } });
+  });
+
+  test("reads a stored invite_team flag", () => {
+    expect(parseStoredOnboarding({ invite_team: { status: "skipped", at: "2026-12-01T00:00:00Z" } })).toEqual({
+      invite_team: { status: "skipped", at: "2026-12-01T00:00:00Z" },
+    });
   });
 
   test("accepts a JSONB value that arrives as a string", () => {

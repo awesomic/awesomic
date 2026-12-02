@@ -5,9 +5,29 @@ export const MIN_FIT_ROW_SCALE = 0.7;
 
 /**
  * The phone new-chat row (plus, Agent chip, settings capsule, mic, send) needs 0.65 to stay one line
- * at 320px; it may shrink that far, where a chat's shorter row keeps the default floor.
+ * at 320px; it may shrink that far. A chat's row takes the same floor, as it is fitted on that row's track.
  */
 export const NEW_CHAT_ROW_MIN_SCALE = 0.6;
+
+/**
+ * How wide the phone new-chat row lays out without its Agent/Human chip, in rem: Add and the mic and
+ * Send at 2.75rem each, the settings capsule at 9.5rem (`w-38`), the 0.25rem between mic and Send and
+ * two 0.375rem gaps.
+ */
+const NEW_CHAT_ROW_REM = 18.75;
+
+/** The new-chat row's Agent/Human chip (`w-28`, 7rem) and the 0.375rem gap after it. */
+const NEW_CHAT_SWITCH_REM = 7.375;
+
+/**
+ * The least width a chat's row is measured at (`trackRem`), in rem: the new-chat row's on the same
+ * phone, with its Agent/Human chip when that row shows one (`useResponsibilitySwitchShown`). A chat's
+ * row is shorter (no project slot, no chip), so it then scales exactly as the new-chat row does and the
+ * two composers' controls read the same size. Change these widths with the new-chat row's.
+ */
+export function newChatRowTrackRem(switchShown: boolean): number {
+  return switchShown ? NEW_CHAT_ROW_REM + NEW_CHAT_SWITCH_REM : NEW_CHAT_ROW_REM;
+}
 
 /** The smallest touch target on screen (Apple's 44pt): a shrunken row's controls keep it where there is room. */
 export const MIN_TOUCH_TARGET_PX = 44;
@@ -106,6 +126,13 @@ function releaseTouchTargets(controls: readonly HTMLElement[]): void {
   }
 }
 
+/** A track width in rem, in px at the page's root font size, which the row's rem sizes follow. */
+function rowTrackPx(trackRem: number): number {
+  if (trackRem <= 0) return 0;
+  const rootFontPx = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  return trackRem * rootFontPx;
+}
+
 /** The row's items laid side by side: their widths plus the gaps between them. */
 function naturalRowWidth(row: HTMLElement): number {
   let width = 0;
@@ -158,6 +185,9 @@ function setStyle(el: HTMLElement, property: "width" | "height" | "transform", v
  * `hold` keeps the scale the row last fitted while its content is swapped in
  * place: dictation turns the new-chat row into one recording bar as wide as the
  * row, which would otherwise refit to full size and make the composer taller.
+ *
+ * `trackRem` is the least width the row is measured at, in rem (0: its own width):
+ * a narrower row then scales as a row that wide would.
  */
 export function useFitRowScale(
   frameRef: RefObject<HTMLElement | null>,
@@ -165,6 +195,7 @@ export function useFitRowScale(
   enabled: boolean,
   minScale: number = MIN_FIT_ROW_SCALE,
   hold = false,
+  trackRem = 0,
 ): void {
   // Outlives the effect, so the run that puts the row on hold starts from the last fit.
   const scaleRef = useRef(1);
@@ -187,7 +218,9 @@ export function useFitRowScale(
     }
     const fit = () => {
       const room = frame.clientWidth;
-      const scale = hold ? scaleRef.current : fitRowScale(room, naturalRowWidth(row), minScale);
+      const scale = hold
+        ? scaleRef.current
+        : fitRowScale(room, Math.max(naturalRowWidth(row), rowTrackPx(trackRem)), minScale);
       scaleRef.current = scale;
       if (scale === 1) {
         reset();
@@ -213,5 +246,5 @@ export function useFitRowScale(
       reset();
       row.style.transformOrigin = "";
     };
-  }, [frameRef, rowRef, enabled, minScale, hold]);
+  }, [frameRef, rowRef, enabled, minScale, hold, trackRem]);
 }

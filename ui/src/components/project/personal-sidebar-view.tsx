@@ -26,6 +26,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import type { Row } from "@/api/chat-v1-types";
 import { useNeedsYou } from "@/components/recents/use-needs-you";
+import { displayEmail } from "@/lib/display-email";
 import { displayPaths } from "@/lib/display-paths";
 import { externalClientName } from "@/lib/external-client-brand";
 import { renameFailureMessage } from "@/lib/rename-failure-message";
@@ -305,7 +306,7 @@ export function PersonalSidebarView(props: PersonalSidebarViewProps) {
           <SidebarGroup className="border-b border-sidebar-border group-data-[collapsible=icon]:hidden">
             <div className="rounded-md border border-warning/30 bg-warning/10 px-2.5 py-2 text-warning">
               <span className="text-xs font-semibold uppercase tracking-wide">Impersonating</span>
-              <div className="mt-1 truncate text-xs">{props.user.email}</div>
+              <div className="mt-1 truncate text-xs">{displayEmail(props.user.email)}</div>
               {props.impersonatorEmail && (
                 <div className="truncate text-xs text-warning/80">From {props.impersonatorEmail}</div>
               )}

@@ -1,25 +1,17 @@
 import { Check } from "lucide-react";
 import { type Dispatch, memo, type RefObject, type SetStateAction } from "react";
-import type { AgentReasoningEffort, SessionSkill } from "@/api/agent-session";
-import { ContextWindowStatsCard } from "@/components/prompt/ContextWindowStatsCard";
+import type { AgentReasoningEffort } from "@/api/agent-session";
 import type { PromptComposerEditorHandle } from "@/components/prompt/PromptComposerEditor";
 import { TRIAL_LOCKED_TAG } from "@/components/task-settings/trial-locked-model";
 import { Button, Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from "@/components/ui";
 import { cn } from "@/components/ui/cn";
 import { type AgentModelId, getReasoningLevel, reasoningControlFor, reasoningLevelsFor } from "@/lib/agent-models";
-import { type buildContextWindowStats, shouldShowContextWindowStats } from "@/lib/context-window-stats";
 import { isTrialLockedEffort, trialAgentReasoningEffort, useTrialModelPolicy } from "@/lib/trial-model-policy";
-import {
-  contextRingToneClass,
-  MobileContextRing,
-  MobileReasoningBars,
-  WidePhoneSettingLabel,
-} from "./mobile-composer-parts";
+import { MobileReasoningBars, WidePhoneSettingLabel } from "./mobile-composer-parts";
 import { WIDE_PHONE_LABELLED_SETTING_CLASS } from "./mobile-composer-surface";
 
 export interface MobileComposerSettingsDrawersProps {
   effortSheetOpen: boolean;
-  contextSheetOpen: boolean;
   submitting: boolean;
   creatingBusy: boolean;
   reasoningEffort: AgentReasoningEffort;
@@ -31,34 +23,20 @@ export interface MobileComposerSettingsDrawersProps {
    * none, and the worker rejects each of them.
    */
   model: AgentModelId;
-  contextStats: ReturnType<typeof buildContextWindowStats>;
-  /** The same detail the desktop stats popover carries, including Compact. */
-  loadedSkills?: readonly SessionSkill[];
-  sessionSpendUsd?: number | null;
-  onCompact?: () => void;
-  compacting?: boolean;
   editorRef: RefObject<PromptComposerEditorHandle | null>;
   setEffortSheetOpen: Dispatch<SetStateAction<boolean>>;
-  setContextSheetOpen: Dispatch<SetStateAction<boolean>>;
   persistReasoningEffort: (effort: AgentReasoningEffort) => void;
 }
 
 export const MobileComposerSettingsDrawers = memo(function MobileComposerSettingsDrawers({
   effortSheetOpen,
-  contextSheetOpen,
   submitting,
   creatingBusy,
   reasoningEffort: savedReasoningEffort,
   fixedReasoningEffort,
   model,
-  contextStats,
-  loadedSkills,
-  sessionSpendUsd,
-  onCompact,
-  compacting,
   editorRef,
   setEffortSheetOpen,
-  setContextSheetOpen,
   persistReasoningEffort,
 }: MobileComposerSettingsDrawersProps) {
   // A free trial runs up to Medium: a saved High reads as Medium, and the
@@ -82,7 +60,6 @@ export const MobileComposerSettingsDrawers = memo(function MobileComposerSetting
           size="sm"
           disabled
           aria-label={`Effort: ${getReasoningLevel(fixedReasoningEffort).label}`}
-          data-composer-setting
           className={cn("size-9 min-h-9 shrink-0 px-0 font-normal", WIDE_PHONE_LABELLED_SETTING_CLASS)}
         >
           <MobileReasoningBars activeBars={getReasoningLevel(fixedReasoningEffort).bars} />
@@ -97,7 +74,6 @@ export const MobileComposerSettingsDrawers = memo(function MobileComposerSetting
               size="sm"
               disabled={submitting || creatingBusy}
               aria-label={`Effort: ${getReasoningLevel(shownEffort).label}`}
-              data-composer-setting
               className={cn("size-9 min-h-9 shrink-0 px-0 font-normal", WIDE_PHONE_LABELLED_SETTING_CLASS)}
             >
               <MobileReasoningBars activeBars={getReasoningLevel(shownEffort).bars} />
@@ -128,42 +104,6 @@ export const MobileComposerSettingsDrawers = memo(function MobileComposerSetting
           </DrawerContent>
         </Drawer>
       )}
-      {shouldShowContextWindowStats(contextStats) ? (
-        <Drawer open={contextSheetOpen} onOpenChange={setContextSheetOpen}>
-          <DrawerTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              aria-label={`Context: ${contextStats.percentLabel}`}
-              data-composer-setting
-              className={cn("size-9 min-h-9 shrink-0 px-0 font-normal", contextRingToneClass(contextStats.tone))}
-            >
-              <MobileContextRing percent={contextStats.usedPercent} />
-            </Button>
-          </DrawerTrigger>
-          <DrawerContent
-            className="max-h-[70dvh] pb-[calc(var(--app-inset-bottom)+0.5rem)]"
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              editorRef.current?.focus();
-            }}
-          >
-            <DrawerHeader>
-              <DrawerTitle>Context</DrawerTitle>
-            </DrawerHeader>
-            <div className="flex flex-col gap-3 overflow-y-auto px-4 pb-2">
-              <ContextWindowStatsCard
-                stats={contextStats}
-                {...(loadedSkills ? { loadedSkills } : {})}
-                {...(sessionSpendUsd !== undefined ? { sessionSpendUsd } : {})}
-                {...(onCompact ? { onCompact } : {})}
-                {...(compacting ? { compacting } : {})}
-              />
-            </div>
-          </DrawerContent>
-        </Drawer>
-      ) : null}
     </>
   );
 });

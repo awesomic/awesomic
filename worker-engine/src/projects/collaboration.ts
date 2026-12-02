@@ -1,13 +1,17 @@
 import type { AuthContext } from "@/api/middleware/auth.ts";
 import type { PgPool } from "@/db/pool.ts";
 import {
+  type ExternalTalentAccess,
+  externalTalentChatScopeSql,
+  externalTalentGrantSql,
+} from "@/projects/external-talent-access.ts";
+import {
   canSeeTeammatesWork,
   loadViewerScope,
   parseViewerScope,
   type ViewerScope,
   viewerScopeSql,
 } from "@/projects/viewer-scope.ts";
-import { ForbiddenError } from "@/shared/errors.ts";
 
 export type ProjectVisibility = "private" | "team";
 export type ProjectDefaultAccess = "view" | "edit";
@@ -61,7 +65,7 @@ export interface ProjectPermissionSeed {
   viewerScope: ViewerScope;
   /**
    * The user is the primary talent of a Human task in this project
-   * ({@link marketplaceAssignmentGrantSql}). The one exception to "outsiders get
+   * ({@link externalTalentGrantSql}). The one exception to "outsiders get
    * nothing": it opens the project as an editor while the assignment lives.
    */
   marketplaceAssignment?: boolean;
@@ -191,33 +195,9 @@ export function projectTeamMemberSql(projectTeamIdSql: string, userIdSql: string
 }
 
 /**
- * The one definition of the Marketplace grant: the user holds a
- * `marketplace_assignment` collaborator row in the project AND is the primary
- * talent of a Human task in it. It needs a live assignment, so a row a revoke
- * missed can never leave access behind.
- */
-export function marketplaceAssignmentGrantSql(projectIdSql: string, userIdSql: string): string {
-  // Read from the talent's own Human tasks, each placed by its primary key: joining
-  // `tasks` on the project instead hashes every chat of a big project on each check.
-  return `EXISTS (
-    SELECT 1
-      FROM project_collaborators mpc
-     WHERE mpc.project_id = ${projectIdSql}
-       AND mpc.user_id = ${userIdSql}
-       AND mpc.source = 'marketplace_assignment'
-       AND EXISTS (
-         SELECT 1
-           FROM marketplace_tasks mmt
-          WHERE mmt.primary_talent_user_id = mpc.user_id
-            AND (SELECT mht.project_id FROM tasks mht WHERE mht.id = mmt.task_id) = mpc.project_id
-       )
-  )`;
-}
-
-/**
  * The collaborator row `alias` gives its holder a role: a manual share always, a Marketplace row only
  * while it grants — the row's project is the project of a Human task its holder is the primary talent
- * of, the same rule as {@link marketplaceAssignmentGrantSql} applied to this row. After its assignment
+ * of, the same rule as {@link externalTalentGrantSql} applied to this row. After its assignment
  * ends, a Marketplace row only awaits its cleanup, and must never lift anyone's role, a member's
  * included. Every reader that turns `project_collaborators` into a role or a listing ANDs this onto
  * the row.
@@ -237,52 +217,6 @@ export function effectiveCollaboratorSql(alias: string, userIdSql = `${alias}.us
       ) talent_task
      WHERE talent_task.project_id IS NOT NULL
   ))`;
-}
-
-/**
- * Which chats of a project a talent who reaches it only through the Marketplace
- * grant may see: their task's Human task chat and the chats tied to that task
- * (`tasks.marketplace_task_id`, set by migration 382's trigger). True for every
- * other viewer and every chat outside a project. It only narrows, never grants:
- * every chat list ANDs it, and `authorizeTaskAccess` applies it per chat.
- * Admin callers skip it.
- */
-export function marketplaceTalentChatScopeSql(taskSql: string, userIdSql: string): string {
-  // Each set reads only the viewer's own rows and none refers to the chat, so it is an
-  // ARRAY(...) the statement computes once (an InitPlan) and every chat compares against.
-  // A per-chat subquery here cost a lookup per chat; an IN (subquery) became a hashed
-  // SubPlan that the planner charges again on every outer row of a nested loop (an
-  // ordinary member's Files list and followed chats). Every array holds NOT NULL values:
-  // `<> ALL` of an empty array is true and `= ANY` of one is false, as NOT IN / IN were.
-  return `(
-    ${taskSql}.project_id IS NULL
-    OR ${taskSql}.project_id <> ALL (ARRAY(
-      SELECT scope_grant.project_id
-        FROM project_collaborators scope_grant
-       WHERE scope_grant.user_id = ${userIdSql}
-         AND scope_grant.source = 'marketplace_assignment'
-         AND NOT EXISTS (
-           SELECT 1
-             FROM projects scope_project
-             JOIN memberships scope_member ON scope_member.team_id = scope_project.team_id
-            WHERE scope_project.id = scope_grant.project_id
-              AND scope_member.user_id = ${userIdSql}
-         )
-    ))
-    OR ${taskSql}.id = ANY (ARRAY(
-      SELECT smt.task_id FROM marketplace_tasks smt WHERE smt.primary_talent_user_id = ${userIdSql}
-    ))
-    OR (
-      ${taskSql}.marketplace_task_id IS NOT NULL
-      AND ROW(${taskSql}.project_id, ${taskSql}.marketplace_task_id) = ANY (ARRAY(
-        SELECT ROW(sht.project_id, smt.marketplace_task_id)
-          FROM marketplace_tasks smt
-          JOIN tasks sht ON sht.id = smt.task_id
-         WHERE smt.primary_talent_user_id = ${userIdSql}
-           AND sht.project_id IS NOT NULL
-      ))
-    )
-  )`;
 }
 
 /** The task-list viewer predicate in its two forms (see {@link chatViewerPredicateSql}). */
@@ -324,7 +258,7 @@ export function chatViewerPredicateSql(
                AND p.status = 'active'
                AND (
                  ${projectTeamMemberSql("p.team_id", userIdSql, teamIdSql)}
-                 OR ${marketplaceAssignmentGrantSql("p.id", userIdSql)}
+                 OR ${externalTalentGrantSql("p.id", userIdSql)}
                )
                AND (
                  p.created_by = ${userIdSql}
@@ -369,78 +303,14 @@ export function chatViewerPredicateSql(
   };
 }
 
-/**
- * Someone other than its talent writes in a chat a Marketplace talent started in a client
- * project. That chat is filed under the talent's team (migration 382), so the team-scoped
- * resources a chat reaches through `tasks.team_id` (apps, credentials, always-on skills) are
- * withheld from such a turn: the client never reaches the talent's team through it.
- */
-export function marketplaceTalentChatOtherAuthorSql(taskIdSql: string, authorSql: string): string {
-  return `EXISTS (
-    SELECT 1
-      FROM tasks talent_chat
-     WHERE talent_chat.id = ${taskIdSql}
-       AND ${marketplaceTalentChatSql("talent_chat")}
-       AND talent_chat.created_by::text IS DISTINCT FROM (${authorSql})::text
-  )`;
-}
-
-/**
- * The chat is one a Marketplace talent started in a client project: tied to the task
- * (migration 382's trigger) and filed under the talent's team, not the project's.
- */
-export function marketplaceTalentChatSql(taskSql: string): string {
-  return `(${taskSql}.marketplace_task_id IS NOT NULL
-    AND ${taskSql}.team_id IS DISTINCT FROM (
-      SELECT talent_project.team_id FROM projects talent_project WHERE talent_project.id = ${taskSql}.project_id
-    ))`;
-}
-
-/**
- * The chat was started by a Marketplace talent who is not a member of the project's team, whichever
- * team it is filed under: a talent with no team of their own keeps the chat on the client's team
- * (migration 382's trigger), and it is still theirs.
- */
-export function marketplaceTalentAuthoredChatSql(taskSql: string): string {
-  return `(${taskSql}.marketplace_task_id IS NOT NULL
-    AND NOT EXISTS (
-      SELECT 1
-        FROM projects author_project
-        JOIN memberships author_member ON author_member.team_id = author_project.team_id
-       WHERE author_project.id = ${taskSql}.project_id
-         AND author_member.user_id = ${taskSql}.created_by
-    ))`;
-}
-
-/** Why a talent on the Marketplace grant cannot delete: they see, edit and publish the client's files, never delete them. */
-export const MARKETPLACE_TALENT_DELETE_REFUSAL = "A Marketplace talent can't delete the client's files";
-
-/** Refuses a file or folder delete by a viewer who reaches the project only through the Marketplace grant. */
-export function refuseMarketplaceTalentDelete(access: Pick<ResolvedProjectAccess, "marketplaceTalentOnly">): void {
-  if (access.marketplaceTalentOnly) throw new ForbiddenError(MARKETPLACE_TALENT_DELETE_REFUSAL);
-}
-
 export interface ResolvedProjectAccess {
   role: ProjectAccessRole;
   /** The project's owning team — the team that pays for and sees work in it. */
   teamId: string;
   visibility: ProjectVisibility;
   defaultAccess: ProjectDefaultAccess;
-  /** The role came only from the Marketplace grant: the viewer sees only their task's chats. */
-  marketplaceTalentOnly: boolean;
-}
-
-/** The role came from the Marketplace grant branch of {@link deriveProjectAccessRole} alone. */
-function isMarketplaceTalentOnly(
-  ctx: Pick<AuthContext, "userRole">,
-  seed: Pick<ProjectPermissionSeed, "isTeamMember" | "hasProjectTeamMembership" | "marketplaceAssignment">,
-): boolean {
-  return (
-    ctx.userRole !== "admin" &&
-    !seed.isTeamMember &&
-    !seed.hasProjectTeamMembership &&
-    seed.marketplaceAssignment === true
-  );
+  /** null = not an external talent. `direct` is the most restrictive kind and wins when a person is both. */
+  externalTalent: ExternalTalentAccess;
 }
 
 /**
@@ -501,11 +371,13 @@ export async function resolveProjectAccess(
     ctx.userRole !== "admin"
       ? (
           await pool.query<{ marketplace_assignment: boolean }>(
-            `SELECT ${marketplaceAssignmentGrantSql("$1", "$2")} AS marketplace_assignment`,
+            `SELECT ${externalTalentGrantSql("$1", "$2")} AS marketplace_assignment`,
             [projectId, ctx.userId],
           )
         ).rows[0]?.marketplace_assignment === true
       : false;
+  // deriveProjectAccessRole denies non-admin outsiders without a recognised grant,
+  // regardless of creator, collaborator or legacy-task fields in the permission seed.
   const role = deriveProjectAccessRole(
     {
       createdBy: project.created_by,
@@ -525,11 +397,7 @@ export async function resolveProjectAccess(
     teamId: project.team_id,
     visibility: project.visibility,
     defaultAccess: project.default_access,
-    marketplaceTalentOnly: isMarketplaceTalentOnly(ctx, {
-      isTeamMember,
-      hasProjectTeamMembership,
-      marketplaceAssignment,
-    }),
+    externalTalent: marketplaceAssignment ? { direct: false } : null,
   };
 }
 
@@ -564,7 +432,7 @@ export async function loadProjectAccessRoles(
             (p.team_id IS DISTINCT FROM $3::uuid AND ${legacyCreatorTaskExistsSql("p.id", "$2::uuid")})
               AS has_task_as_creator,
             ${viewerScopeSql("p.team_id", "$2::uuid")} AS viewer_scope,
-            ${marketplaceAssignmentGrantSql("p.id", "$2::uuid")} AS marketplace_assignment
+            ${externalTalentGrantSql("p.id", "$2::uuid")} AS marketplace_assignment
        FROM projects p
        LEFT JOIN project_collaborators pc
          ON pc.project_id = p.id AND pc.user_id = $2::uuid AND ${effectiveCollaboratorSql("pc", "$2::uuid")}
@@ -632,7 +500,7 @@ export async function loadMemberProjectAccessRoles(
             (p.team_id IS DISTINCT FROM $3::uuid AND ${legacyCreatorTaskExistsSql("p.id", "member.user_id")})
               AS has_task_as_creator,
             ${viewerScopeSql("p.team_id", "member.user_id")} AS viewer_scope,
-            ${marketplaceAssignmentGrantSql("p.id", "member.user_id")} AS marketplace_assignment
+            ${externalTalentGrantSql("p.id", "member.user_id")} AS marketplace_assignment
        FROM projects p
       CROSS JOIN unnest($2::uuid[]) AS member(user_id)
        LEFT JOIN project_collaborators pc
@@ -711,11 +579,11 @@ export async function authorizeTaskAccess(
   if (task.projectId) {
     const access = await resolveProjectAccess(pool, task.projectId, ctx);
     if (!access || access.role === "none" || !accessRoleAllows(access.role, capability)) return false;
-    if (!access.marketplaceTalentOnly) return true;
+    if (access.externalTalent === null) return true;
     // A talent on the Marketplace grant alone sees only their task's chats.
     if (task.id === null) return false;
     const scoped = await pool.query<{ visible: boolean; source: string }>(
-      `SELECT ${marketplaceTalentChatScopeSql("t", "$2::uuid")} AS visible, t.source FROM tasks t WHERE t.id = $1`,
+      `SELECT ${externalTalentChatScopeSql("t", "$2::uuid")} AS visible, t.source FROM tasks t WHERE t.id = $1`,
       [task.id, ctx.userId],
     );
     const chat = scoped.rows[0];

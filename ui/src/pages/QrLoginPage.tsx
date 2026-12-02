@@ -14,6 +14,7 @@ import { QrCountdown, QrMatchNumber } from "@/components/qr-login/qr-login-parts
 import { Button, Skeleton } from "@/components/ui";
 import { useQrRequesterSignIn } from "@/hooks/use-qr-login";
 import type { QrClaimRouteState } from "@/hooks/use-qr-scan";
+import { accountLabel, displayEmail, personLabel } from "@/lib/display-email";
 import { LOGIN_PATH, STUDIO_HOME_PATH } from "@/lib/new-task-draft";
 import { environmentName, localQrDeadline, parseQrFragment, type QrLoginKind } from "@/lib/qr-login-code";
 import { clearQrFragment, peekQrFragment } from "@/lib/qr-login-fragment";
@@ -198,14 +199,14 @@ function QrOfferClaim({ code }: { code: string }) {
   const sameAccount = user?.email.toLowerCase() === account.email.toLowerCase();
   return (
     <AuthScene
-      heading={`Sign in as ${account.name || account.email}`}
-      description={`${account.email} on ${environment}`}
+      heading={`Sign in as ${personLabel(account)}`}
+      description={`${displayEmail(account.email) ?? personLabel(account)} on ${environment}`}
     >
       <div className="flex flex-col gap-3">
         {user && !sameAccount ? (
           <p className="rounded-xl bg-muted/70 px-3 py-2.5 text-center text-sm text-muted-foreground">
-            You're signed in as <span className="font-medium text-foreground">{user.email}</span> here. Continuing
-            switches this device to {account.email}.
+            You're signed in as <span className="font-medium text-foreground">{accountLabel(user)}</span> here.
+            Continuing switches this device to {displayEmail(account.email) ?? personLabel(account)}.
           </p>
         ) : null}
         {sameAccount ? (

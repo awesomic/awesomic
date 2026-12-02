@@ -1,8 +1,22 @@
 import { describe, expect, test } from "bun:test";
+import { SIGNIN_CODE_PREFIX } from "../../src/auth/signin-code.ts";
 import type { PgPool } from "../../src/db/pool.ts";
-import { EXIT_ALREADY_INSTALLED, INVITE_ONLY_REFUSAL, parseCreateAdminArgs, runCreateAdmin } from "../create-admin.ts";
+import {
+  EXIT_ALREADY_INSTALLED,
+  INVITE_ONLY_REFUSAL,
+  issueOwnerSigninCode,
+  NO_OWNER_FOR_SIGNIN,
+  parseCreateAdminArgs,
+  runCreateAdmin,
+} from "../create-admin.ts";
 
-const OWNER = { email: " Owner@Example.test ", name: "Owner", resetPasswordEmail: "", password: "OwnerPass1!" };
+const OWNER = {
+  email: " Owner@Example.test ",
+  name: "Owner",
+  resetPasswordEmail: "",
+  password: "OwnerPass1!",
+  signinCode: false,
+};
 
 function fakePool(existingUsers: number) {
   const statements: { sql: string; params: unknown[] }[] = [];
@@ -27,7 +41,9 @@ describe("create-admin CLI", () => {
       name: "A",
       resetPasswordEmail: "c@d.test",
       password: "pw",
+      signinCode: false,
     });
+    expect(parseCreateAdminArgs(["--signin-code"], "").signinCode).toBe(true);
   });
 
   test("refuses to create the first admin outside invite-only mode, before touching the database", async () => {
@@ -83,5 +99,32 @@ describe("create-admin CLI", () => {
     expect(result.code).toBe(1);
     expect(result.message).toContain("never creates one");
     expect(statements.some((s) => s.sql.includes("INSERT") || s.sql.startsWith("DELETE"))).toBe(false);
+  });
+
+  test("--signin-code issues a code for the first admin and prints only the code line, in any admission mode", async () => {
+    const queries: string[] = [];
+    const pool = {
+      query: async (sql: string) => {
+        queries.push(sql);
+        return { rows: [{ id: "admin-1" }] };
+      },
+    } as unknown as PgPool;
+    expect(await issueOwnerSigninCode(pool, async () => "AB12-CD34-EF56")).toEqual({
+      code: 0,
+      message: `${SIGNIN_CODE_PREFIX}AB12-CD34-EF56`,
+    });
+    expect(queries[0]).toContain("role = 'admin'");
+    expect(queries.some((sql) => /INSERT|UPDATE|DELETE/.test(sql))).toBe(false);
+  });
+
+  test("--signin-code refuses before any owner exists and writes no code", async () => {
+    let issued = false;
+    const pool = { query: async () => ({ rows: [] }) } as unknown as PgPool;
+    const result = await issueOwnerSigninCode(pool, async () => {
+      issued = true;
+      return "AB12-CD34-EF56";
+    });
+    expect(result).toEqual({ code: 1, message: NO_OWNER_FOR_SIGNIN });
+    expect(issued).toBe(false);
   });
 });

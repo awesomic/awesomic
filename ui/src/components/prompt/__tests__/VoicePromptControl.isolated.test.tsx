@@ -255,7 +255,7 @@ test("Try again lands the transcript at the caret as it is now, not where it was
 test("on mobile keeps the microphone selector for shared callers and drops it only when hidden", async () => {
   isMobileFlag = true;
 
-  // Shared callers (e.g. AgentPromptBar) must not lose the mic picker on mobile.
+  // Shared callers (e.g. the people-chat composer) must not lose the mic picker on mobile.
   let ui = mountControl();
   root = createRoot(ui.container);
   await act(async () => {
@@ -275,36 +275,6 @@ test("on mobile keeps the microphone selector for shared callers and drops it on
   });
   expect(ui.container.querySelector("[data-voice-input-selector]")).toBeNull();
   expect(ui.container.querySelector('button[aria-label="Use voice input"]')).toBeTruthy();
-});
-
-test("keeps the microphone menu at its default size unless the chat asks for the large one", async () => {
-  isMobileFlag = true;
-
-  // Recents and every other caller that passes no size keep the original menu.
-  let ui = mountControl();
-  root = createRoot(ui.container);
-  await act(async () => {
-    root?.render(<VoicePromptControl composerRef={ui.composerRef} onTranscriptAtSelection={() => {}} />);
-  });
-  let menu = ui.container.querySelector<HTMLElement>('[data-testid="voice-device-menu"]');
-  let item = ui.container.querySelector<HTMLElement>('[data-testid="voice-device-item"]');
-  expect(menu?.className).toContain("w-52");
-  expect(menu?.className).not.toContain("w-65");
-  expect(item?.className ?? "").not.toContain("text-sm");
-  await act(async () => root?.unmount());
-  root = null;
-
-  // The in-chat composer opts into the large menu.
-  ui = mountControl();
-  root = createRoot(ui.container);
-  await act(async () => {
-    root?.render(<VoicePromptControl composerRef={ui.composerRef} onTranscriptAtSelection={() => {}} menuSize="lg" />);
-  });
-  menu = ui.container.querySelector<HTMLElement>('[data-testid="voice-device-menu"]');
-  item = ui.container.querySelector<HTMLElement>('[data-testid="voice-device-item"]');
-  expect(menu?.className).toContain("w-65");
-  expect(menu?.className).not.toContain("w-52");
-  expect(item?.className).toContain("text-sm");
 });
 
 test("on mobile scopes the full-width recording layout to the new-chat composer", async () => {

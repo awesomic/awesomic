@@ -1,5 +1,6 @@
 import type { ProjectFile } from "@/api/files";
 import { isHtmlProjectFile } from "../../lib/canvas-layout";
+import { displayEmail } from "../../lib/display-email";
 
 export function formatProjectFileDate(iso: string): string {
   const d = new Date(iso);
@@ -40,9 +41,11 @@ export function formatProjectFileKind(file: ProjectFile): string {
 
 export function formatProjectFileAddedBy(file: ProjectFile): string {
   if (file.uploadedByName) return file.uploadedByName;
-  if (file.uploadedByEmail) return file.uploadedByEmail;
+  const uploadedByEmail = displayEmail(file.uploadedByEmail);
+  if (uploadedByEmail) return uploadedByEmail;
   if (file.sourceTaskCreatedByName) return file.sourceTaskCreatedByName;
-  if (file.sourceTaskCreatedByEmail) return file.sourceTaskCreatedByEmail;
+  const createdByEmail = displayEmail(file.sourceTaskCreatedByEmail);
+  if (createdByEmail) return createdByEmail;
   if (file.kind === "generated_artifact" || file.sourceRunId) return "Awesomic generation";
   return "Unknown";
 }
@@ -54,7 +57,7 @@ export function projectFileGenerationDisplayTitle(file: ProjectFile): string {
 }
 
 export function projectFileGenerationAuthor(file: ProjectFile): string {
-  return file.sourceTaskCreatedByName ?? file.sourceTaskCreatedByEmail ?? formatProjectFileAddedBy(file);
+  return file.sourceTaskCreatedByName ?? displayEmail(file.sourceTaskCreatedByEmail) ?? formatProjectFileAddedBy(file);
 }
 
 export function shortProjectFileId(id: string): string {

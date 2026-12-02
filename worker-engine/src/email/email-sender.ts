@@ -1,5 +1,10 @@
-import { marketingSenderAddress, transactionalSenderAddress } from "@/email/sender-settings.ts";
+import { isPlaceholderEmail } from "@/auth/placeholder-email.ts";
+import type { EmailSenderRole } from "@/email/email-layout.ts";
+import { accountSenderAddress, marketingSenderAddress, transactionalSenderAddress } from "@/email/sender-settings.ts";
 import { ExternalServiceError } from "@/shared/index.ts";
+import { createLogger } from "@/shared/logger.ts";
+
+const log = createLogger("email-sender");
 
 export interface EmailMessage {
   to: string;
@@ -8,6 +13,8 @@ export interface EmailMessage {
   text: string;
   /** Extra message headers, e.g. `List-Unsubscribe`; passed to Mailtrap's `headers`. */
   headers?: Record<string, string>;
+  /** The sender pair this message needs; the account emails set it (`email-layout.ts`). */
+  sender?: EmailSenderRole;
 }
 
 export interface EmailSender {
@@ -24,7 +31,7 @@ interface MailtrapConfig {
   fromName?: string;
   apiUrl: string;
   /** Read at send time: the addresses are admin settings (`app-settings/registry.ts`). */
-  address: () => Promise<SenderAddress>;
+  address: (role: EmailSenderRole | undefined) => Promise<SenderAddress>;
 }
 
 type FetchLike = typeof fetch;
@@ -52,8 +59,18 @@ export function getMailtrapConfigFromEnv(env: NodeJS.ProcessEnv = process.env): 
     apiKey,
     fromName: trimEnv(env.MAILTRAP_FROM_NAME),
     apiUrl: trimEnv(env.MAILTRAP_API_URL) ?? "https://send.api.mailtrap.io/api/send",
-    address: transactionalSenderAddress,
+    address: transactionalStreamAddress,
   };
+}
+
+/** The transactional stream carries account mail from its own pair; every other message from the transactional pair. */
+function transactionalStreamAddress(role: EmailSenderRole | undefined): Promise<SenderAddress> {
+  switch (role) {
+    case "account":
+      return accountSenderAddress();
+    case undefined:
+      return transactionalSenderAddress();
+  }
 }
 
 /** Marketing (lifecycle) mail goes on Mailtrap's Bulk stream; the key and sender name fall back to the transactional ones. */
@@ -72,7 +89,14 @@ export function getMailtrapBulkConfigFromEnv(env: NodeJS.ProcessEnv = process.en
 export function createMailtrapEmailSender(config: MailtrapConfig, fetchImpl: FetchLike = fetch): EmailSender {
   return {
     async send(message) {
-      const { fromEmail, replyTo } = await config.address();
+      // Every mail goes through here, so this one check covers transactional and marketing alike:
+      // a setup-link owner's `.invalid` placeholder can never receive mail. Skipped, not failed, and
+      // the address stays out of the log.
+      if (isPlaceholderEmail(message.to)) {
+        log.debug("email skipped: the recipient has a placeholder address");
+        return;
+      }
+      const { fromEmail, replyTo } = await config.address(message.sender);
       if (!fromEmail) throw new ExternalServiceError("mailtrap", "Email send refused: no sender address is set");
       const headers: Record<string, string> = {
         Authorization: `Bearer ${config.apiKey}`,

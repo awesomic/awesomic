@@ -1,3 +1,4 @@
+import { HugeiconsIcon } from "@hugeicons/react";
 import {
   AppWindow,
   BookOpen,
@@ -6,7 +7,6 @@ import {
   Globe,
   LayoutList,
   Link2,
-  Plus,
   Puzzle,
   Server,
   Settings,
@@ -15,6 +15,7 @@ import {
 import { type ReactElement, type ReactNode, useRef, useState } from "react";
 import { ProjectToolsDrawer } from "@/components/agent-tools/ProjectToolsSheet";
 import { PencilIcon } from "@/components/icons";
+import { PlusSignIcon } from "@/components/maia/hugeicons";
 import { ProjectActivityFeed } from "@/components/project/ProjectActivityFeed";
 import { useProjectToolsActions } from "@/components/project/use-project-tools-actions";
 import { ChatMenu, type ChatMenuGroup, type ChatMenuItem } from "@/components/task/chat-menu";
@@ -29,7 +30,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui";
 import type { ProjectViewMode } from "@/lib/project-view-mode";
-import { TABLET_TOUCH_TOOLBAR } from "@/lib/tablet-touch";
+import { TABLET_TOUCH_BUTTON, TABLET_TOUCH_TOOLBAR } from "@/lib/tablet-touch";
 import { cn } from "@/lib/utils";
 
 interface ProjectHeaderActionsProps {
@@ -167,10 +168,13 @@ export function ProjectHeaderActions({
   return (
     <div className={cn("flex shrink-0 items-center gap-1", TABLET_TOUCH_TOOLBAR)}>
       {canCreateChat ? (
-        <Button type="button" size="sm" aria-label="New chat" onClick={onNewChat} className="mr-1">
-          <Plus className="size-3.5" />
-          New chat
-        </Button>
+        // The Projects page's "New project" button, as is: Maia's default pill, its plus glyph and touch size.
+        <div className="contents style-maia">
+          <Button type="button" aria-label="New chat" onClick={onNewChat} className={cn("mr-1", TABLET_TOUCH_BUTTON)}>
+            <HugeiconsIcon icon={PlusSignIcon} strokeWidth={2} aria-hidden data-icon="inline-start" />
+            New chat
+          </Button>
+        </div>
       ) : null}
       {sharingPanel ? (
         <Popover open={shareOpen} onOpenChange={handleShareOpenChange}>

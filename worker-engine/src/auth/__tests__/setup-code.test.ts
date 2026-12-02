@@ -1,5 +1,14 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import {
@@ -88,26 +97,43 @@ describe("install state", () => {
     for (const file of logged) expect(readFileSync(join(logDir, file), "utf8")).not.toContain(code);
   });
 
-  test("a restart before install writes a new code; the old one stops working", async () => {
+  test("a restart before install reuses the code and prints the same link, so the owner's link keeps working", async () => {
     const first = await prepareInstallState({
       pool: poolWithUsers(() => 0),
       publicAppUrl: "http://localhost:5173",
       codePath,
       print: (l) => printed.push(l),
     });
-    const oldCode = codeFromPrinted(printed[0]!);
+    const code = codeFromPrinted(printed[0]!);
     const second = await prepareInstallState({
       pool: poolWithUsers(() => 0),
       publicAppUrl: "http://localhost:5173",
       codePath,
       print: (l) => printed.push(l),
     });
-    const newCode = codeFromPrinted(printed[1]!);
 
-    expect(newCode).not.toBe(oldCode);
-    expect(await second.verifySetupCode(oldCode)).toBe(false);
-    expect(await first.verifySetupCode(oldCode)).toBe(false);
-    expect(await second.verifySetupCode(newCode)).toBe(true);
+    expect(printed).toHaveLength(2);
+    expect(printed[1]).toBe(printed[0]);
+    expect(statSync(codePath).mode & 0o777).toBe(0o600);
+    expect(await second.verifySetupCode(code)).toBe(true);
+    expect(await first.verifySetupCode(code)).toBe(true);
+  });
+
+  test("a missing or malformed code file gets a fresh code at boot", async () => {
+    mkdirSync(dirname(codePath), { recursive: true });
+    writeFileSync(codePath, "not-a-code\n", { mode: 0o644 });
+    const state = await prepareInstallState({
+      pool: poolWithUsers(() => 0),
+      publicAppUrl: "http://localhost:5173",
+      codePath,
+      print: (l) => printed.push(l),
+    });
+    const code = codeFromPrinted(printed[0]!);
+
+    expect(code).toMatch(CODE_SHAPE);
+    expect(readFileSync(codePath, "utf8").trim()).toBe(code);
+    expect(statSync(codePath).mode & 0o777).toBe(0o600);
+    expect(await state.verifySetupCode("not-a-code")).toBe(false);
   });
 
   test("marking installed deletes the code file, so the same code is refused afterwards", async () => {

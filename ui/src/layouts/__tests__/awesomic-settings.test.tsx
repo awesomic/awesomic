@@ -18,7 +18,6 @@ const connected: Connection = {
   awesomicUrl: "https://awesomic.example.test",
   status: "connected",
   canManage: true,
-  stepRequired: false,
   teamId: "2d8e4f60-91ab-4c3d-b7e5-5f0a1c2d3e4f",
   connectedBy: { name: "Olena", email: "olena@example.test" },
   connectedAt: "2026-10-15T08:00:00.000Z",

@@ -1,32 +1,33 @@
 /*
- * Collapsed stack for "New activity" pills (approved "Soft depth" option):
- * each pill behind the front one is 10% smaller (100 / 90 / 80%), sits 8px
- * further from the screen edge (lower for a top toaster), is a touch lighter,
- * and shows no content, so the stack reads as depth.
+ * Collapsed stack for the compact notification pills — "New activity" (approved
+ * "Soft depth" option) and "Awesomic · Update ready", which shares its look
+ * (`app-update-toast.tsx`): each pill behind the front one is 10% smaller
+ * (100 / 90 / 80%), sits 8px further from the screen edge (lower for a top
+ * toaster), is a touch lighter, and shows no content, so the stack reads as depth.
  * Sonner still owns stacking order, hover-to-expand, timers and removal; this
  * only replaces its default 5% / gap-sized collapsed step for these pills.
  */
-[data-sonner-toast].chat-activity-toast[data-y-position="top"] {
+[data-sonner-toast]:is(.chat-activity-toast, .app-update-toast)[data-y-position="top"] {
   transform-origin: 50% 100%;
 }
 
-[data-sonner-toast].chat-activity-toast[data-y-position="bottom"] {
+[data-sonner-toast]:is(.chat-activity-toast, .app-update-toast)[data-y-position="bottom"] {
   transform-origin: 50% 0%;
 }
 
 /* --lift is Sonner's direction: 1 for a top toaster, -1 for a bottom one (e.g. the video editor's). */
-[data-sonner-toast].chat-activity-toast[data-expanded="false"][data-front="false"] {
+[data-sonner-toast]:is(.chat-activity-toast, .app-update-toast)[data-expanded="false"][data-front="false"] {
   --y: translateY(calc(var(--lift) * var(--toasts-before) * 8px)) scale(calc(1 - var(--toasts-before) * 0.1));
 }
 
-[data-sonner-toast].chat-activity-toast[data-expanded="false"][data-front="false"]:not([data-removed="true"]):not([data-visible="false"]) {
+[data-sonner-toast]:is(.chat-activity-toast, .app-update-toast)[data-expanded="false"][data-front="false"]:not([data-removed="true"]):not([data-visible="false"]) {
   opacity: calc(1 - var(--toasts-before) * 0.125);
 }
 
-[data-sonner-toast].chat-activity-toast[data-expanded="false"][data-front="false"] [data-slot="chat-activity-toast"] > * {
+[data-sonner-toast]:is(.chat-activity-toast, .app-update-toast)[data-expanded="false"][data-front="false"] :is([data-slot="chat-activity-toast"], [data-slot="app-update-toast"]) > * {
   opacity: 0;
 }
 
-[data-sonner-toast].chat-activity-toast [data-slot="chat-activity-toast"] > * {
+[data-sonner-toast]:is(.chat-activity-toast, .app-update-toast) :is([data-slot="chat-activity-toast"], [data-slot="app-update-toast"]) > * {
   transition: opacity 0.4s;
 }

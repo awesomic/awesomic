@@ -46,14 +46,13 @@ export const ROUTE_REFUSAL_COPY: Record<RouteRefusalReason, string> = {
 };
 
 /**
- * `auth_unavailable` on a self-hosted Studio. The person reading it runs the
- * instance and the missing key is theirs to add, so the key names are the
- * instruction (the same two keys `docs/self-hosting.md` asks for). Awesomic
- * Production keeps `ROUTE_REFUSAL_COPY`: its keys are Studio's own, and nobody
- * reading the message can set them.
+ * `auth_unavailable` on a self-hosted Studio. The person reading it can fix it in
+ * one place: Settings → Models connects their own Claude or ChatGPT plan or saves
+ * a provider key, with no file to edit and no restart. Awesomic Production keeps
+ * `ROUTE_REFUSAL_COPY`: its keys are Studio's own, and nobody reading the message
+ * can set them.
  */
-const SELF_HOSTED_AUTH_UNAVAILABLE_COPY =
-  "this Studio has no key for that provider. Add OPENAI_API_KEY (Codex) or ANTHROPIC_API_KEY (Claude Code) to worker-engine/.env and restart the worker, or pick a model whose key is set.";
+const SELF_HOSTED_AUTH_UNAVAILABLE_COPY = "Connect a model to run this — Settings → Models";
 
 /** Not Awesomic Production: `instanceDefaults.awesomicUrl` is `null` only there. */
 const SELF_HOSTED_EDITION = instanceDefaults.awesomicUrl !== null;

@@ -1,6 +1,6 @@
 import type { PgPool } from "@/db/pool.ts";
 
-/** How a session was issued. Mirrors `user_sign_ins_method_check` (migration 380). */
+/** How a session was issued. Mirrors `user_sign_ins_method_check` (migrations 380, 497). */
 export const SIGN_IN_METHODS = [
   "password",
   "register",
@@ -13,6 +13,8 @@ export const SIGN_IN_METHODS = [
   "dev_login",
   "qr_login",
   "impersonation",
+  // The one-time code `./awesomic open` prints (`POST /auth/signin-code`).
+  "signin_code",
 ] as const;
 export type SignInMethod = (typeof SIGN_IN_METHODS)[number];
 

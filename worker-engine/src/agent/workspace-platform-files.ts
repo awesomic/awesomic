@@ -17,6 +17,16 @@ export const WORKSPACE_PROVIDER_SKILL_ROOTS = [".claude/skills", ".codex/skills"
  * its capability root: the provider skill roots plus the generated Codex agent roles.
  */
 export const WORKSPACE_PROVIDER_CAPABILITY_ROOTS = [...WORKSPACE_PROVIDER_SKILL_ROOTS, ".codex/agents"] as const;
+
+/**
+ * A path in (or at) a provider capability tree. In a chat's context these
+ * trees are the capability seed's (`sandbox/capabilities-seed.ts`), never the
+ * workspace bridge's: the host rewrites them every turn and the seed delivers
+ * the active provider's, so the bridge neither pushes nor pulls them.
+ */
+export function isWorkspaceProviderCapabilityPath(path: string): boolean {
+  return WORKSPACE_PROVIDER_CAPABILITY_ROOTS.some((root) => path === root || path.startsWith(`${root}/`));
+}
 /**
  * Host-only Drive cache records, one per workspace, kept in this directory of the
  * artifacts root: beside the project and task folders, never inside one.

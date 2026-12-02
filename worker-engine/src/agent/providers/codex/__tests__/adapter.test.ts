@@ -5,6 +5,8 @@ import { join } from "node:path";
 import type { Codex } from "@openai/codex-sdk";
 import { DEFAULT_MODEL_BY_PROVIDER } from "@/agent/default-models.ts";
 import { checkHostChatIsolationAtBoot, systemHostChatIsolationProbe } from "@/runtime/host-chat-isolation.ts";
+import { replaceStoredServerProviderKeys, setStoredServerProviderKey } from "@/shared/server-provider-keys.ts";
+import { agentProcessEnvForAuth } from "../../agent-env.ts";
 import { remoteMcpHeaderEnvName } from "../../remote-mcp-bridge.ts";
 import {
   CodexProvider,
@@ -1080,5 +1082,73 @@ describe("codex host CLI — custom proxy", () => {
       setLocalDiagnosticLoggerForTest(null);
       (Bun as unknown as { spawn: typeof Bun.spawn }).spawn = originalSpawn;
     }
+  });
+});
+
+describe("Codex with an OpenAI key saved in Settings", () => {
+  function withoutEnvKeys<T>(fn: () => T): T {
+    const originalEnv = { ...process.env };
+    delete process.env.CODEX_API_KEY;
+    delete process.env.OPENAI_API_KEY;
+    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.OPENROUTER_API_KEY;
+    try {
+      return fn();
+    } finally {
+      replaceStoredServerProviderKeys({});
+      process.env = originalEnv;
+    }
+  }
+
+  test("the default options carry the stored OpenAI key, and no other provider's key", () => {
+    withoutEnvKeys(() => {
+      replaceStoredServerProviderKeys({
+        anthropic: "stored-anthropic-synthetic",
+        openai: "stored-openai-synthetic",
+        openrouter: "stored-openrouter-synthetic",
+      });
+      const options = normalizeCodexOptions(undefined);
+      expect(options.apiKey).toBe("stored-openai-synthetic");
+      expect(options.env?.OPENAI_API_KEY).toBe("stored-openai-synthetic");
+      expect(options.env?.ANTHROPIC_API_KEY).toBeUndefined();
+      expect(options.env?.OPENROUTER_API_KEY).toBeUndefined();
+    });
+  });
+
+  test("a provider built at boot without a key runs once a key is saved, with no restart", () => {
+    withoutEnvKeys(() => {
+      const codex = {
+        startThread() {
+          return { runStreamed: async () => ({ events: (async function* () {})() }) };
+        },
+      } as unknown as Codex;
+      const provider = new CodexProvider({ codex });
+      const run = () =>
+        provider.run({
+          cwd: WORK_ROOT,
+          providerSessionId: null,
+          prompt: "Do it",
+          abortSignal: new AbortController().signal,
+        });
+      expect(run).toThrow(codexAccessErrorMessage());
+      setStoredServerProviderKey("openai", "stored-openai-synthetic");
+      expect(run).not.toThrow();
+    });
+  });
+
+  test("a personal-plan CLI env drops the stored key exactly like the env key", () => {
+    withoutEnvKeys(() => {
+      setStoredServerProviderKey("openai", "stored-openai-synthetic");
+      const workspaceEnv = codexOptionsForWorkspace(normalizeCodexOptions(undefined), WORK_ROOT).env ?? {};
+      expect(workspaceEnv.OPENAI_API_KEY).toBe("stored-openai-synthetic");
+      const personal = agentProcessEnvForAuth(workspaceEnv, "codex", {
+        source: "user_subscription",
+        provider: "codex",
+        providerEnv: { CODEX_HOME: join(WORK_ROOT, ".codex-personal") },
+        redactionValues: [],
+      });
+      expect(personal.OPENAI_API_KEY).toBeUndefined();
+      expect(personal.CODEX_API_KEY).toBeUndefined();
+    });
   });
 });

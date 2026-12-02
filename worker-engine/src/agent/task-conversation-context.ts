@@ -41,6 +41,24 @@ export function buildInstantReadConversationContinuationPrompt(input: {
 }
 
 /**
+ * A new chat's first prompt while its Instant Read note is still being written:
+ * the user sees that note first, so the agent must not greet them or restate
+ * the request a second time.
+ */
+export function buildInstantReadPendingPrompt(input: { userMessage: string }): string {
+  return [
+    "Conversation so far, in chronological order:",
+    TASK_CONVERSATION_HISTORY_START,
+    encodeHistory([{ kind: "message", role: "user", text: input.userMessage.trim() }]),
+    TASK_CONVERSATION_HISTORY_END,
+    "",
+    "Next assistant step:",
+    "Awesomic's fast pre-read model has already shown the user a short acknowledgement of this request, written from the request alone.",
+    "Do not greet the user, acknowledge the request again or restate it; begin with the work.",
+  ].join("\n");
+}
+
+/**
  * Split Studio-prepended turn context from the user's own prompt. The worker
  * composes `<preamble>\n\n<user prompt>`; history builders must place the
  * preamble outside the encoded user message. Only that exact composition is

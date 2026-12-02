@@ -39,6 +39,7 @@ import { useAppIdentities } from "@/hooks/use-app-identities";
 import { formatSpendUsd } from "@/lib/billing/spend-format";
 import { resolveApp } from "@/lib/connected-app-tools";
 import { HOSTING_COPY } from "@/lib/credits-name";
+import { displayEmail, personLabel } from "@/lib/display-email";
 import { TABLET_TOUCH_BUTTON } from "@/lib/tablet-touch";
 import { formatUsageModel, usageModelAppToolkit } from "@/lib/usage-charts";
 import { useAuthStore } from "@/stores/auth-store";
@@ -419,8 +420,8 @@ function MemberTable({
                 >
                   <TableCell>
                     <div className="min-w-0">
-                      <p className="truncate font-medium text-foreground">{member.name ?? member.email}</p>
-                      <p className="truncate text-xs text-muted-foreground">{member.email}</p>
+                      <p className="truncate font-medium text-foreground">{personLabel(member, "Teammate")}</p>
+                      <p className="truncate text-xs text-muted-foreground">{displayEmail(member.email)}</p>
                     </div>
                   </TableCell>
                   <TableCell className="text-right font-mono tabular-nums">
@@ -458,7 +459,7 @@ function UserBreakdown({ user, title = "Selected member" }: { user: TeamUsagePer
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
-        <CardDescription>{user.name ?? user.email}</CardDescription>
+        <CardDescription>{personLabel(user)}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid grid-cols-2 gap-3">

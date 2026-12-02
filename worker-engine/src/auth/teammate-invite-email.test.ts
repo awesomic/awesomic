@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { EMAIL_POSTAL_ADDRESS } from "@/email/email-layout.ts";
 import { buildTeammateInviteEmail, buildTeammateInviteUrls } from "./auth-email.ts";
 
 const originalEnv = { appUrl: process.env.PUBLIC_APP_URL, resetUrl: process.env.PASSWORD_RESET_URL };
@@ -37,16 +38,22 @@ describe("teammate invite email", () => {
     expect(email.subject).toBe('Olivia <b> added you to R&D "Labs" on Awesomic');
     expect(email.html).toContain("Olivia &lt;b&gt; added you to R&amp;D &quot;Labs&quot; on Awesomic.");
     expect(email.html).not.toContain("<b>");
-    expect(email.html).toContain(`<a href="${urls.setPasswordUrl.replace("&", "&amp;")}">Set your password</a>`);
+    expect(email.html).toContain(`<a href="${urls.setPasswordUrl.replace("&", "&amp;")}" `);
+    expect(email.html).toContain(">Set your password</a>");
     expect(email.text).toBe(
       [
         'Olivia <b> added you to R&D "Labs" on Awesomic.',
         "",
         "Set your password to sign in:",
-        urls.setPasswordUrl,
+        "",
+        `Set your password: ${urls.setPasswordUrl}`,
         "",
         "This link expires in 1 hour. If it has expired, get a new one:",
+        "",
         urls.renewUrl,
+        "",
+        "--",
+        EMAIL_POSTAL_ADDRESS,
       ].join("\n"),
     );
   });

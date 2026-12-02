@@ -2,6 +2,7 @@
  * The "Assign to" roster: who on the viewer's team a task can go to, in the order and sections the
  * picker shows. Pure, so the ordering, search and preselect rules are tested without a browser.
  */
+import { displayEmail } from "./display-email";
 
 /** A member's access to the project the roster was read for. */
 export type TeammateProjectAccess = "edit" | "view" | "none";
@@ -46,7 +47,7 @@ function cleanText(value: string | null | undefined): string | null {
 export function toTeammates(members: readonly TeamRosterMember[], viewerId: string | null): Teammate[] {
   return members.map((member) => ({
     id: member.id,
-    name: cleanText(member.name) ?? member.email,
+    name: cleanText(member.name) ?? displayEmail(member.email) ?? "Teammate",
     email: member.email,
     avatarUrl: member.avatarUrl,
     jobTitle: cleanText(member.jobTitle),
@@ -60,7 +61,7 @@ export function toTeammates(members: readonly TeamRosterMember[], viewerId: stri
 /** The row's second line: "Title · Department", or the email when neither is known. */
 export function teammateSubtitle(teammate: Teammate): string {
   const parts = [teammate.jobTitle, teammate.department].filter(Boolean);
-  return parts.length > 0 ? parts.join(" · ") : teammate.email;
+  return parts.length > 0 ? parts.join(" · ") : (displayEmail(teammate.email) ?? "");
 }
 
 function assignedAt(teammate: Teammate): number {

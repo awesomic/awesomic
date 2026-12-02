@@ -15,9 +15,9 @@ import {
   accessRoleAllows,
   authorizeProjectForActor,
   type ProjectAccessRole,
-  refuseMarketplaceTalentDelete,
   resolveProjectAccess,
 } from "@/projects/collaboration.ts";
+import { refuseExternalTalentDelete } from "@/projects/external-talent-access.ts";
 import { ForbiddenError } from "@/shared/errors.ts";
 import type { StorageDriver } from "@/storage/driver.ts";
 import { getStorageDriver } from "@/storage/index.ts";
@@ -552,7 +552,7 @@ export async function requireCurrentProjectDeleteAccess(pool: PgPool, scope: Pro
   if (!isUuid(scope.projectId)) throw new Error("project id must be a UUID");
   const access = await resolveProjectAccess(pool, scope.projectId, scopeAuthContext(scope));
   if (!access || !accessRoleAllows(access.role, "edit")) throw new Error("no edit access to project");
-  refuseMarketplaceTalentDelete(access);
+  refuseExternalTalentDelete(access);
   return scope.projectId;
 }
 

@@ -17,6 +17,7 @@ import { maybeRecordTurnResult, type TurnResultInput } from "@/agent/turn-result
 import { USER_TURN_MESSAGE_TYPES_SQL } from "@/agent/user-turn-message-types.ts";
 import type { PgPool } from "@/db/pool.ts";
 import { createLogger } from "@/shared/logger.ts";
+import { serverProviderKey } from "@/shared/server-provider-keys.ts";
 import { CARD_RESULT_KINDS, type NextStep, type TurnResult } from "@/shared/types/turn-result.ts";
 
 const log = createLogger("turn-next-steps");
@@ -68,7 +69,7 @@ export async function maybeRecordNextSteps(
 ): Promise<NextStep[] | null> {
   if (!offersNextSteps(input.result)) return null;
   if (!nextStepsEnabled()) return null;
-  if (!deps.client && !(deps.apiKey ?? process.env.ANTHROPIC_API_KEY)) return null;
+  if (!deps.client && !(deps.apiKey ?? serverProviderKey("anthropic"))) return null;
   try {
     return await recordNextSteps(deps, input);
   } catch (error) {

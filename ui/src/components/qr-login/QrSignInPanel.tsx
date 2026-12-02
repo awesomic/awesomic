@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import { createQrRequest } from "@/api/qr-login";
 import { Button } from "@/components/ui";
 import { useQrRequesterSignIn, useRenewingQrCode } from "@/hooks/use-qr-login";
+import { displayEmail, personLabel } from "@/lib/display-email";
 import { buildQrLoginUrl, localQrDeadline } from "@/lib/qr-login-code";
 import { GetTheAppLinks, QrCodeBox, QrCountdown, QrMatchNumber } from "./qr-login-parts";
 
@@ -56,8 +57,10 @@ export function QrSignInPanel() {
     return (
       <div className="flex flex-col items-center gap-3 py-2 text-center" role="status">
         <p className="text-sm text-muted-foreground">Your phone approved. Sign in as</p>
-        <p className="text-base font-medium text-foreground">{account.name || account.email}</p>
-        {account.name ? <p className="-mt-2 text-sm text-muted-foreground">{account.email}</p> : null}
+        <p className="text-base font-medium text-foreground">{personLabel(account)}</p>
+        {account.name && displayEmail(account.email) ? (
+          <p className="-mt-2 text-sm text-muted-foreground">{displayEmail(account.email)}</p>
+        ) : null}
         <Button type="button" className="!h-11 w-full !rounded-xl" onClick={confirm}>
           Continue
         </Button>

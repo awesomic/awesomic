@@ -19,6 +19,7 @@ import {
   NO_WORKSPACE_IGNORE_RULES,
   type WorkspaceIgnoreRules,
 } from "../agent/workspace-ignore-rules.ts";
+import { isWorkspaceProviderCapabilityPath } from "../agent/workspace-platform-files.ts";
 import type { SandboxHandle } from "./backend.ts";
 import { fitsBridgePathLimits, MAX_BRIDGE_SCANNED_ENTRIES } from "./bridge-limits.ts";
 import { bump } from "./bridge-transfer.ts";
@@ -92,7 +93,12 @@ function collectBaselineRootAt(
         for (const name of names) {
           const path = frame.path ? `${frame.path}/${name}` : name;
           if (rootKind === "project" && isIgnoredWorkspacePath(path, projectIgnore)) continue;
-          if (rootKind === "chat_context" && isProviderStateScratchPath(path)) continue;
+          if (
+            rootKind === "chat_context" &&
+            (isProviderStateScratchPath(path) || isWorkspaceProviderCapabilityPath(path))
+          ) {
+            continue;
+          }
           const childFd = openEnumeratedDirectoryChildFd(frame.fd, name);
           if (childFd !== null) {
             if (rootKind === "project" && isIgnoredWorkspacePath(path, projectIgnore, true)) {

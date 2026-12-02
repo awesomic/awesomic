@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import type { AgentEventPayload } from "../../api/agent-session";
 import { AGENT_PROVIDER_LOGOS } from "../../lib/agent-provider-logos";
+import { displayEmail } from "../../lib/display-email";
 import { isDetachedAuthor } from "../../lib/message-author";
 import { assistantAvatarModel } from "../../lib/runtime-model-label";
 import { Avatar, AvatarFallback, AvatarImage } from "../ui";
@@ -45,7 +46,7 @@ export function MessageAvatar({
     );
   }
 
-  const label = user?.name?.trim() || user?.email?.trim() || "You";
+  const label = user?.name?.trim() || displayEmail(user?.email) || "You";
   const initials = initialsFor(label);
   const isCurrentUser = isSameUser(user ?? null, currentUser ?? null);
   return (
@@ -74,7 +75,7 @@ export function labelForUserMessage(
   currentUser: ChatMessageUser | null | undefined,
 ): string {
   if (isSameUser(user, currentUser ?? null)) return "You";
-  return user?.name?.trim() || user?.email?.trim() || "User";
+  return user?.name?.trim() || displayEmail(user?.email) || "User";
 }
 
 export function isSameUser(a: ChatMessageUser | null, b: ChatMessageUser | null): boolean {

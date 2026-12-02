@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui";
 import { refreshTeamMembers } from "@/hooks/use-teammates";
+import { displayEmail, personLabel } from "@/lib/display-email";
 import { memberModelsLabel, parseTeamModelAllowlist, type TeamModelAllowlist } from "@/lib/team-model-allowlist";
 import { MemberModelAccessDialog } from "./MemberModelAccessDialog";
 import { NO_GROUP, viewerScopeSummary } from "./team-group-ui";
@@ -78,7 +79,7 @@ export function TeamMemberForm({
   const chosenGroup = groups?.find((g) => g.id === group) ?? null;
   const limitChanged = showsLimit && (!parsed.ok || parsed.limitUsd !== currentLimit);
   const summary = spendLimitSummary(member.spendLimit ?? null);
-  const initials = (member.name || member.email).charAt(0).toUpperCase();
+  const initials = personLabel(member, "Teammate").charAt(0).toUpperCase();
 
   async function save() {
     if (showsLimit && !parsed.ok) {
@@ -140,8 +141,8 @@ export function TeamMemberForm({
           {initials}
         </div>
         <div className="min-w-0">
-          <DialogTitle className="truncate">{member.name || member.email}</DialogTitle>
-          <DialogDescription className="truncate">{member.email}</DialogDescription>
+          <DialogTitle className="truncate">{personLabel(member, "Teammate")}</DialogTitle>
+          <DialogDescription className="truncate">{displayEmail(member.email) ?? member.role}</DialogDescription>
         </div>
       </DialogHeader>
 
@@ -245,7 +246,7 @@ export function TeamMemberForm({
               className="w-40 justify-between"
               disabled={saving}
               onClick={() => setModelsOpen(true)}
-              aria-label={`Models for ${member.name || member.email}`}
+              aria-label={`Models for ${personLabel(member, "Teammate")}`}
             >
               <span>{memberModelsLabel(parseTeamModelAllowlist(member.allowedAgentModels), teamAllowlist)}</span>
               <ChevronDown aria-hidden="true" />

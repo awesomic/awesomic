@@ -1,4 +1,5 @@
 import { type ReactElement, useEffect, useState } from "react";
+import { personLabel } from "@/lib/display-email";
 import { getTeamSettings, type TeamMember, updateMemberModels } from "../../api/teams";
 import { AGENT_MODEL_OPTIONS, AGENT_PROVIDERS } from "../../lib/agent-models";
 import {
@@ -78,7 +79,7 @@ export function MemberModelAccessDialog({
     }
   }
 
-  const who = member.name || member.email;
+  const who = personLabel(member, "Teammate");
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="top-2 max-h-[calc(100dvh-1rem)] translate-y-0 overflow-y-auto text-sm sm:top-1/2 sm:-translate-y-1/2 sm:!max-w-lg">

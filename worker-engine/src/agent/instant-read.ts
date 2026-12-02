@@ -9,6 +9,7 @@ import { findCatalogRegion } from "@/runtime/runtime-catalog.ts";
 import type { RuntimeBackendKind } from "@/runtime/runtime-wire.ts";
 import { RUNTIME_PROVIDER_DIGITALOCEAN } from "@/runtime/runtime-wire.ts";
 import { createLogger } from "@/shared/logger.ts";
+import { serverProviderKey } from "@/shared/server-provider-keys.ts";
 import {
   AGENT_BOOT_NOTE_KIND_INSTANT_READ,
   AGENT_EVENT_TYPE_BOOT_NOTE,
@@ -21,7 +22,12 @@ const log = createLogger("instant-read");
 const OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses";
 
 export const INSTANT_READ_MODEL = "gpt-6-luna";
-export const INSTANT_READ_REASONING_EFFORT = "medium" as const;
+/**
+ * The lowest effort Studio already sends this model elsewhere (the safety
+ * screen). A two-sentence acknowledgement needs no more, and every reasoning
+ * second is time before the user sees anything.
+ */
+export const INSTANT_READ_REASONING_EFFORT = "low" as const;
 export const INSTANT_READ_MAX_CHARS = 280;
 export const INSTANT_READ_MAX_OUTPUT_TOKENS = 20_000;
 export const INSTANT_READ_TIMEOUT_MS = 8_000;
@@ -67,7 +73,20 @@ export interface InstantReadRunInput {
   /** Kinds of files attached to the brief; the model sees counts only, never contents. */
   attachmentKinds?: readonly PromptAttachment["type"][];
   firstTurnCandidate: boolean;
+  /**
+   * Where the note may land, asked right before its insert. The turn running
+   * beside it decides (`queue/instant-read-turn.ts`); without one it is the
+   * next sequence number, while the provider has not started.
+   */
+  persistSlot?: () => Promise<InstantReadPersistSlot>;
 }
+
+/**
+ * `next`: the next sequence number, only while the transcript holds no
+ * provider output. `reserved`: exactly this sequence number, which the turn
+ * skipped for it. `skip`: the turn moved on without it; never persisted.
+ */
+export type InstantReadPersistSlot = { kind: "next" } | { kind: "reserved"; seq: number } | { kind: "skip" };
 
 export type InstantReadRunner = (input: InstantReadRunInput) => Promise<AgentEventEnvelope | null>;
 
@@ -87,9 +106,11 @@ export interface InstantReadGeneration {
 export type InstantReadFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 interface PersistedInstantReadRow {
-  id: string;
-  seq: string | number;
-  created_at: Date;
+  /** The note may go in (no note yet, and the provider has not started or the slot is reserved). */
+  eligible: boolean;
+  id: string | null;
+  seq: string | number | null;
+  created_at: Date | null;
 }
 
 interface InstantReadDeps {
@@ -104,7 +125,10 @@ interface InstantReadDeps {
     attachmentSummary?: string | null,
     projectName?: string | null,
   ) => Promise<InstantReadGeneration | null>;
-  persist?: (input: Omit<AgentEventEnvelope, "seq" | "created_at">) => Promise<AgentEventEnvelope | null>;
+  persist?: (
+    input: Omit<AgentEventEnvelope, "seq" | "created_at">,
+    slot?: InstantReadPersistSlot,
+  ) => Promise<AgentEventEnvelope | null>;
   claim?: (
     input: Pick<InstantReadRunInput, "sessionId" | "turnId">,
     work: () => Promise<AgentEventEnvelope | null>,
@@ -269,7 +293,7 @@ export async function generateInstantRead(
   } = {},
 ): Promise<InstantReadGeneration | null> {
   if (!brief.trim()) return null;
-  const apiKey = options.apiKey ?? process.env.CODEX_API_KEY ?? process.env.OPENAI_API_KEY;
+  const apiKey = options.apiKey ?? process.env.CODEX_API_KEY ?? serverProviderKey("openai");
   if (!apiKey) return null;
 
   const controller = new AbortController();
@@ -309,7 +333,7 @@ export async function generateInstantRead(
 }
 
 export function createInstantReadRunner(deps: InstantReadDeps): InstantReadRunner {
-  const persist = deps.persist ?? ((input) => persistInstantRead(deps.pool, input));
+  const persist = deps.persist ?? ((input, slot) => persistInstantRead(deps.pool, input, slot));
   const generate =
     deps.generate ??
     ((brief: string, runtimeLocation?: string | null, attachmentSummary?: string | null, projectName?: string | null) =>
@@ -340,19 +364,24 @@ export function createInstantReadRunner(deps: InstantReadDeps): InstantReadRunne
       const text = sanitizeInstantRead(generation.text);
       if (!text) return null;
 
-      const envelope = await persist({
-        id: randomUUID(),
-        session_id: input.sessionId,
-        role: "system",
-        message_type: AGENT_EVENT_TYPE_BOOT_NOTE,
-        content: {
-          kind: AGENT_BOOT_NOTE_KIND_INSTANT_READ,
-          text,
-          turn_id: input.turnId,
+      const slot = (await input.persistSlot?.()) ?? { kind: "next" as const };
+      if (slot.kind === "skip") return null;
+      const envelope = await persist(
+        {
+          id: randomUUID(),
+          session_id: input.sessionId,
+          role: "system",
+          message_type: AGENT_EVENT_TYPE_BOOT_NOTE,
+          content: {
+            kind: AGENT_BOOT_NOTE_KIND_INSTANT_READ,
+            text,
+            turn_id: input.turnId,
+          },
+          parent_id: null,
+          subagent_id: null,
         },
-        parent_id: null,
-        subagent_id: null,
-      });
+        slot,
+      );
       if (envelope) deps.bus.publish(envelope);
       return envelope;
     });
@@ -473,14 +502,51 @@ async function taskHasPriorUserTurn(pool: PgPool, taskId: string, turnId: string
   return result.rows[0]?.has_prior === true;
 }
 
+/**
+ * Inserts the note. In the `next` slot it takes the next sequence number while
+ * the transcript holds only the user's message and lifecycle rows, so it never
+ * lands after provider output. In a `reserved` slot it takes exactly the
+ * sequence number the turn skipped for it, which keeps it above the agent's
+ * reply even when it lands later. Either way at most one note per session.
+ */
 export async function persistInstantRead(
   pool: PgPool,
   input: Omit<AgentEventEnvelope, "seq" | "created_at">,
+  slot: InstantReadPersistSlot = { kind: "next" },
 ): Promise<AgentEventEnvelope | null> {
+  if (slot.kind === "skip") return null;
+  const reservedSeq = slot.kind === "reserved" ? slot.seq : null;
+  // The "next" slot races the turn's own lifecycle writers (runtime preparation,
+  // recovery), which read the same MAX(seq): a lost race inserts nothing, so it
+  // is tried again on the new MAX, re-checking that the provider has not started.
+  // A reserved slot is never retried: a row already there means it is gone.
+  const attempts = reservedSeq === null ? INSTANT_READ_NEXT_SLOT_ATTEMPTS : 1;
+  for (let attempt = 0; attempt < attempts; attempt++) {
+    const outcome = await insertInstantReadRow(pool, input, reservedSeq);
+    if (outcome.persisted) return outcome.persisted;
+    // Refused by its guards (a note exists, or the provider has started): final.
+    if (!outcome.eligible) return null;
+  }
+  if (reservedSeq !== null) {
+    log.warn("instant read reserved slot already taken; note not shown", {
+      session_id: input.session_id,
+      seq: reservedSeq,
+    });
+  }
+  return null;
+}
+
+const INSTANT_READ_NEXT_SLOT_ATTEMPTS = 3;
+
+async function insertInstantReadRow(
+  pool: PgPool,
+  input: Omit<AgentEventEnvelope, "seq" | "created_at">,
+  reservedSeq: number | null,
+): Promise<{ eligible: boolean; persisted: AgentEventEnvelope | null }> {
   const createdAt = new Date();
   const result = await pool.query<PersistedInstantReadRow>(
     `WITH transcript AS (
-       SELECT COALESCE(MAX(seq), 0) + 1 AS next_seq,
+       SELECT COALESCE($7::bigint, COALESCE(MAX(seq), 0) + 1) AS next_seq,
               COUNT(*) FILTER (WHERE message_type = $4) = 0 AS has_no_boot_note,
               COUNT(*) FILTER (
                 WHERE NOT (
@@ -488,21 +554,25 @@ export async function persistInstantRead(
                   OR (
                     role = 'system'
                     AND message_type = 'lifecycle'
-                    AND content->>'status' = 'queued'
+                    AND content->>'status' IN ('queued', 'running')
                   )
                 )
               ) = 0 AS provider_not_started
          FROM agent_messages
         WHERE session_id = $2
      ),
+     guarded AS (
+       SELECT next_seq,
+              has_no_boot_note AND ($7::bigint IS NOT NULL OR provider_not_started) AS eligible
+         FROM transcript
+     ),
      inserted AS (
        INSERT INTO agent_messages (
          id, session_id, seq, role, message_type, content, parent_id, subagent_id, created_at
        )
-       SELECT $1, $2, transcript.next_seq, $3, $4, $5::jsonb, NULL, NULL, $6
-         FROM transcript
-        WHERE transcript.has_no_boot_note
-          AND transcript.provider_not_started
+       SELECT $1, $2, guarded.next_seq, $3, $4, $5::jsonb, NULL, NULL, $6
+         FROM guarded
+        WHERE guarded.eligible
        ON CONFLICT (session_id, seq) DO NOTHING
        RETURNING id, seq, created_at
      ),
@@ -514,15 +584,30 @@ export async function persistInstantRead(
          FROM inserted
         WHERE sessions.id = $2
      )
-     SELECT id, seq, created_at FROM inserted`,
-    [input.id, input.session_id, input.role, AGENT_EVENT_TYPE_BOOT_NOTE, JSON.stringify(input.content), createdAt],
+     SELECT guarded.eligible, inserted.id, inserted.seq, inserted.created_at
+       FROM guarded
+       LEFT JOIN inserted ON true`,
+    [
+      input.id,
+      input.session_id,
+      input.role,
+      AGENT_EVENT_TYPE_BOOT_NOTE,
+      JSON.stringify(input.content),
+      createdAt,
+      reservedSeq,
+    ],
   );
   const row = result.rows[0];
-  if (!row) return null;
+  if (!row || row.id === null || row.seq === null || row.created_at === null) {
+    return { eligible: row?.eligible === true, persisted: null };
+  }
   return {
-    ...input,
-    seq: typeof row.seq === "string" ? Number(row.seq) : row.seq,
-    created_at: row.created_at,
+    eligible: true,
+    persisted: {
+      ...input,
+      seq: typeof row.seq === "string" ? Number(row.seq) : row.seq,
+      created_at: row.created_at,
+    },
   };
 }
 

@@ -327,6 +327,27 @@ describe("ProviderAccountGroup", () => {
     expect(container.textContent).toContain("Review updated terms");
   });
 
+  // 2026-11-30: a v1 proxy first and a v2 subscription second. Every turn is
+  // decided on the proxy (a runner turn refuses naming it), so the proxy row is
+  // the one that is in use and the one that offers the terms.
+  test("the in-use v1 proxy row is the row that offers the updated terms", () => {
+    const proxy = account({
+      label: "Work proxy",
+      riskAckVersion: 1,
+      connectionKind: "custom_proxy",
+      proxyBaseUrl: "https://proxy.example.com",
+    });
+    const subscription = account({ id: "00000000-0000-4000-8000-000000000004", label: "Claude Max", position: 1 });
+    const container = renderGroup([proxy, subscription], { inUseAccountId: proxy.id });
+    const rows = container.querySelectorAll("ol > li");
+
+    expect(rows[0]?.textContent).toContain("Work proxy");
+    expect(rows[0]?.textContent).toContain("In use");
+    expect(rows[0]?.textContent).toContain("Review updated terms");
+    expect(rows[1]?.textContent).not.toContain("In use");
+    expect(rows[1]?.textContent).not.toContain("Review updated terms");
+  });
+
   test("keeps the updated-terms control on a custom proxy row", () => {
     const container = renderGroup([
       account({ riskAckVersion: 0, connectionKind: "custom_proxy", proxyBaseUrl: "https://proxy.example.com" }),

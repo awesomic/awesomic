@@ -1195,11 +1195,15 @@ const FOCUSED_TESTS_BY_SURFACE: Readonly<Record<string, readonly string[]>> = {
     "src/agent/provider-auth/__tests__/runtime-store-materialization-kinds.db.test.ts",
   ],
   "src/agent/provider-auth/runtime.ts": ["src/agent/provider-auth/__tests__/runtime.test.ts"],
-  "src/agent/provider-auth/selection.ts": ["src/agent/provider-auth/__tests__/selection.test.ts"],
+  "src/agent/provider-auth/selection.ts": [
+    "src/agent/provider-auth/__tests__/selection.test.ts",
+    "src/queue/__tests__/provider-auth-order-gate.db.test.ts",
+  ],
   "src/agent/provider-auth/staging-fake-provider.ts": ["src/agent/provider-auth/__tests__/provider-env.test.ts"],
   "src/api/provider-subscription-composition.ts": ["src/api/routes/__tests__/provider-subscription-accounts.test.ts"],
   "src/api/routes/provider-subscription-accounts.ts": [
     "src/api/routes/__tests__/provider-subscription-accounts.test.ts",
+    "src/queue/__tests__/provider-auth-order-gate.db.test.ts",
   ],
   "src/agent/model-capabilities/team-model-allowlist.ts": [
     "src/agent/model-capabilities/__tests__/team-model-allowlist.test.ts",
@@ -1975,6 +1979,7 @@ const FOCUSED_TESTS_BY_SURFACE: Readonly<Record<string, readonly string[]>> = {
     "src/api/routes/__tests__/agent-message-route-admission.test.ts",
     "src/agent/model-capabilities/__tests__/admission.test.ts",
     "src/agent/model-capabilities/__tests__/resolve-route.test.ts",
+    "src/queue/__tests__/provider-auth-order-gate.db.test.ts",
   ],
   // The MCP tool failure codes and the admin classifier are one contract split
   // across two directories, so every producer selects the parity guard too.

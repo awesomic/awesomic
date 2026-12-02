@@ -32,8 +32,11 @@ describe("runner turn read roots", () => {
     }
     // A v22 daemon refuses roots it does not know, so it keeps the v14 set.
     expect(
-      initialTurnFilesystemPolicy({ ...base, runtimeBackendKind: RUNTIME_PROVIDER_CLOUD_RUNNER, runnerVersion: "runner-daemon-v22" })
-        .runtimeReadExecuteRoots,
+      initialTurnFilesystemPolicy({
+        ...base,
+        runtimeBackendKind: RUNTIME_PROVIDER_CLOUD_RUNNER,
+        runnerVersion: "runner-daemon-v22",
+      }).runtimeReadExecuteRoots,
     ).toEqual([...RUNNER_FILESYSTEM_RUNTIME_READ_EXECUTE_ROOTS, ...RUNNER_FILESYSTEM_EXTENDED_READ_EXECUTE_ROOTS]);
   });
 

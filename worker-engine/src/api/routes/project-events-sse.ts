@@ -169,21 +169,22 @@ export function createProjectEventsSseHandler(
   const sseAccess = createSseAccessChecks(pool);
 
   async function handle(req: Request, ctx: ProjectAccessContext): Promise<Response> {
-    const canSeeChat = ctx.marketplaceTalentOnly
-      ? async (taskId: string) => {
-          const chat = await pool.query<{ created_by: string | null; team_id: string | null }>(
-            "SELECT created_by, team_id FROM tasks WHERE id = $1 AND project_id = $2",
-            [taskId, ctx.projectId],
-          );
-          const row = chat.rows[0];
-          if (!row) return false;
-          return authorizeTaskAccess(
-            pool,
-            { id: taskId, createdBy: row.created_by, teamId: row.team_id, projectId: ctx.projectId },
-            ctx,
-          );
-        }
-      : undefined;
+    const canSeeChat =
+      ctx.externalTalent !== null
+        ? async (taskId: string) => {
+            const chat = await pool.query<{ created_by: string | null; team_id: string | null }>(
+              "SELECT created_by, team_id FROM tasks WHERE id = $1 AND project_id = $2",
+              [taskId, ctx.projectId],
+            );
+            const row = chat.rows[0];
+            if (!row) return false;
+            return authorizeTaskAccess(
+              pool,
+              { id: taskId, createdBy: row.created_by, teamId: row.team_id, projectId: ctx.projectId },
+              ctx,
+            );
+          }
+        : undefined;
     return buildProjectEventsSseResponse(
       bus,
       req,

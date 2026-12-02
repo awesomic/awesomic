@@ -30,7 +30,8 @@ import {
 } from "@/project-files/drive-write-through.ts";
 import { deleteProjectFolderTree, restoreProjectFolderTree } from "@/project-files/project-folder-tree.ts";
 import { requireProjectItemNameFree, writeProjectItemName } from "@/project-files/project-item-name-taken.ts";
-import { recordProjectActivity, refuseMarketplaceTalentDelete } from "@/projects/collaboration.ts";
+import { recordProjectActivity } from "@/projects/collaboration.ts";
+import { refuseExternalTalentDelete } from "@/projects/external-talent-access.ts";
 import { NotFoundError, ValidationError } from "@/shared/errors.ts";
 import { isSafePathSegment } from "@/workspace-rollout/workspace-project-files-projection.ts";
 import { withProjectWorkspaceRolloutMutationFence } from "./workspace-rollout-mutation-fence.ts";
@@ -347,7 +348,7 @@ export function createFoldersRoutes(pool: PgPool) {
   // Soft-deletes the folder AND every descendant (folders + files) through
   // `deleteProjectFolderTree`, the same path the agent's delete_folder uses.
   async function deleteFolder(req: Request, ctx: ProjectAccessContext): Promise<Response> {
-    refuseMarketplaceTalentDelete(ctx);
+    refuseExternalTalentDelete(ctx);
     const folderId = new URL(req.url).pathname.match(folderPattern)?.[1];
     if (!folderId) throw new NotFoundError("folder", "");
     const folder = await pool.query<{ name: string }>(

@@ -1,6 +1,10 @@
 import { WorkerError } from "@/shared/errors.ts";
 import type { MarketplaceBriefDraft, MarketplaceBriefDraftRequest } from "./brief-draft-client.ts";
+import type { MarketplacePinResult } from "./message-actions-client.ts";
+import type { MarketplaceReactionToggle } from "./reaction-client.ts";
 import type { ReferralDashboard, ReferralInvitationRow } from "./referrals.ts";
+import type { MarketplaceQuestionAnswer, SystemQuestionAnswerInput } from "./system-question.ts";
+import type { HumanTaskEditInput, MarketplaceDeadlineConstraints } from "./task-edit.ts";
 import type {
   FileUrlResult,
   HomeColumn,
@@ -23,9 +27,11 @@ import type {
   MarketplaceRematchForm,
   MarketplaceTaskType,
   MarketplaceTaskTypeCatalog,
+  MarketplaceUpdateFeedback,
   MarketplaceWritableStatusId,
   MediaUrlResult,
   RematchRequestInput,
+  UpdateFeedbackInput,
 } from "./types.ts";
 
 export interface MarketplaceActor {
@@ -51,6 +57,12 @@ export interface SendHumanMessageInput {
   /** Null only for a message that is files alone. */
   text: string | null;
   reply_to_id: string | null;
+  /**
+   * Marketplace user ids the sender named with `@`, already checked against the team and the task's
+   * talent. Absent when nobody is named, so the body is exactly what it was before mentions. PROPOSED
+   * field: the epic's contract has no `mentions` on the message route yet.
+   */
+  mentions?: string[];
   idempotency_key: string;
   /** New files for the message; none sends the JSON body exactly as before files existed. */
   attachments: MarketplaceAttachmentUpload[];
@@ -213,6 +225,9 @@ export interface MarketplaceProvider {
    * answers the task as it now reads. Optional like move/finish: the fixture provider lacks it.
    */
   renameTask?(taskId: string, title: string): Promise<HumanTaskSummary>;
+  /** Changes the brief and/or the deadline of an active task, as any member of the client's team. */
+  editTask?(taskId: string, input: HumanTaskEditInput): Promise<HumanTaskSummary>;
+  getDeadlineConstraints?(taskId: string): Promise<MarketplaceDeadlineConstraints>;
   /** `viewer_read_at` is null until the viewer has a read record, as `HumanTimelinePage` already allows. */
   markRead(taskId: string): Promise<{ viewer_read_at: string | null; changed?: boolean; marked_count?: number }>;
   fileUrl(taskId: string, fileId: string): Promise<FileUrlResult>;
@@ -243,6 +258,23 @@ export interface MarketplaceProvider {
   sendGift?(taskId: string, amount: number, idempotencyKey: string): Promise<MarketplaceGift>;
   getRematchForm?(taskId: string): Promise<MarketplaceRematchForm>;
   requestRematch?(taskId: string, input: RematchRequestInput, idempotencyKey: string): Promise<void>;
+  /** Answers one of the task's pending system questions as the client (match check, day off). */
+  answerSystemQuestion?(
+    taskId: string,
+    questionId: string,
+    input: SystemQuestionAnswerInput,
+  ): Promise<MarketplaceQuestionAnswer>;
+  /** A client's like or dislike on a talent update. Optional like the rest: the fixture provider has none. */
+  sendUpdateFeedback?(taskId: string, updateId: string, input: UpdateFeedbackInput): Promise<MarketplaceUpdateFeedback>;
+  /**
+   * Adds the acting user's emoji reaction to a message, or takes it back when already there, and answers
+   * the message's reactions as they now stand. PROPOSED Marketplace route (not in the epic's contract yet).
+   */
+  toggleReaction?(taskId: string, messageId: string, emojiShortcode: string): Promise<MarketplaceReactionToggle>;
+  /** Deletes the acting user's own plain message; answers the item as it now reads (`kind: "deleted"`). */
+  deleteMessage?(taskId: string, messageId: string): Promise<HumanTimelineItem>;
+  /** Pins or unpins a message for everyone on the task; answers the pins as they now stand. */
+  setMessagePinned?(taskId: string, messageId: string, pinned: boolean): Promise<MarketplacePinResult>;
 }
 
 /**

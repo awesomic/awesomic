@@ -7,7 +7,7 @@ import type {
 import type { TaskConversationItem } from "../api/task-conversation";
 import { CREDITS_NAME } from "./credits-name";
 
-export const PROVIDER_LIMIT_SETTINGS_HREF = "/settings/agent#ai-accounts";
+export const PROVIDER_LIMIT_SETTINGS_HREF = "/settings/models#ai-accounts";
 
 export interface ProviderAuthFailureCopy {
   title: string;
@@ -81,6 +81,7 @@ export function providerAuthFailureEnvelopeFromHistory(
       errorCode: failure.errorCode,
       provider: failure.provider,
       ...(failure.authSource ? { authSource: failure.authSource } : {}),
+      ...(failure.accountId ? { accountId: failure.accountId } : {}),
     },
     parentId: failure.parentId,
     subagentId: null,
@@ -105,6 +106,8 @@ export function providerAuthFailureCopy(
   provider: ProviderSubscriptionProvider | undefined,
   isOwner: boolean,
   _event?: PersistedProviderAuthLifecycleEvent,
+  /** The owner's own label for the account a terms refusal names; never shown to anyone else. */
+  ownerAccountLabel?: string | null,
 ): ProviderAuthFailureCopy | null {
   if (!provider) return null;
   const providerName = provider === "claude" ? "Claude" : "Codex";
@@ -177,10 +180,12 @@ export function providerAuthFailureCopy(
       };
     // Only a turn whose credential would land on a persistent project runner asks
     // for the current terms (`requiredProviderRiskAckVersion` in the worker); the
-    // owner accepts them in Agent Settings and writes again.
+    // owner accepts them in Agent Settings and writes again. The turn is about the
+    // first account in the owner's order, and it never moves to another one, so
+    // the owner sees which account to review.
     case "risk_ack_required":
       return {
-        title: `${account} needs updated terms`,
+        title: `${isOwner && ownerAccountLabel ? `Your ${ownerAccountLabel}` : account} needs updated terms`,
         body: "Review the disclosure in Agent Settings before using this account again.",
         canTryAgain: false,
         canRetryWithStudio: false,

@@ -90,6 +90,48 @@ describe("AgentSessionProvider replay resume", () => {
     expect(origins).toEqual(["replay", "live"]);
   });
 
+  test("applies an Instant Read note that lands below rows already applied, once", async () => {
+    const { root } = setupDom();
+    const notes: number[] = [];
+    const lifecycles: number[] = [];
+
+    await act(async () => {
+      root.render(
+        <AgentSessionProvider
+          sessionId="00000000-0000-4000-8000-000000000001"
+          callbacks={{
+            onBootNote: (envelope) => notes.push(envelope.seq),
+            onLifecycle: (envelope) => lifecycles.push(envelope.seq),
+          }}
+          sseUrlBuilder={() => "/events"}
+        >
+          <div />
+        </AgentSessionProvider>,
+      );
+    });
+
+    const source = FakeEventSource.instances[0];
+    if (!source) throw new Error("missing event source");
+    const emit = (envelope: Record<string, unknown>) =>
+      source.emit(
+        "message",
+        new MessageEvent("message", { data: JSON.stringify(envelope), lastEventId: String(envelope.seq) }),
+      );
+    await act(async () => {
+      source.emit("replay_complete");
+      // The turn's rows start above the slot the worker kept for the note (3).
+      emit(lifecycleEnvelope(4, "running"));
+      emit(lifecycleEnvelope(5, "running"));
+      emit(bootNoteEnvelope(3));
+      // The same note again (another delivery) and an old ordinary row stay dropped.
+      emit(bootNoteEnvelope(3));
+      emit(lifecycleEnvelope(4, "running"));
+    });
+
+    expect(lifecycles).toEqual([4, 5]);
+    expect(notes).toEqual([3]);
+  });
+
   test("validates and dispatches named message.delta events without a sequence number", async () => {
     const { root } = setupDom();
     const deltas: string[] = [];
@@ -1613,6 +1655,109 @@ describe("AgentSessionProvider result reconcile", () => {
     expect(captures[0]).toContain("/agent/sessions/00000000-0000-4000-8000-000000000001/messages");
     expect(captures[0]).toContain("to_seq=7");
     expect(useMessageResultStore.getState().byMessageId["msg-7"]).toMatchObject({ kind: "website" });
+  });
+
+  test("an Instant Read note that landed below the resume point while the stream was down arrives on reconnect", async () => {
+    const { root } = setupDom();
+    const notes: number[] = [];
+    globalThis.fetch = mock(() => {
+      const note = bootNoteEnvelope(3) as Record<string, unknown>;
+      const wire = {
+        id: note.id,
+        session_id: note.sessionId,
+        seq: note.seq,
+        role: note.role,
+        parent_id: null,
+        subagent_id: null,
+        created_at: note.createdAt,
+        message_type: note.messageType,
+        content: { kind: "instant_read", text: "A launch page — got it.", turn_id: "turn-1" },
+      };
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ messages: [wire], next_from_seq: null }),
+      } as Response);
+    }) as unknown as typeof fetch;
+
+    await act(async () => {
+      root.render(
+        <AgentSessionProvider
+          sessionId="00000000-0000-4000-8000-000000000001"
+          callbacks={{ onBootNote: (envelope) => notes.push(envelope.seq) }}
+          sseUrlBuilder={(_sessionId, _token, afterSeq) => `/events?after_seq=${afterSeq}`}
+          resumeStatusProbe={() => null}
+        >
+          <div />
+        </AgentSessionProvider>,
+      );
+    });
+    const first = FakeEventSource.instances[0];
+    if (!first) throw new Error("missing first event source");
+    await act(async () => {
+      first.emit("replay_complete");
+      // The turn's rows start above the slot kept for the note.
+      first.emit(
+        "message",
+        new MessageEvent("message", { data: JSON.stringify(messageEnvelope(5)), lastEventId: "5" }),
+      );
+    });
+
+    const timers = enableFakeTimers();
+    await act(async () => {
+      first.emit("error");
+    });
+    // The note is persisted at seq 3 while the stream is down; the reconnect resumes after 5.
+    await advanceReconnect(timers);
+    const second = FakeEventSource.instances[1];
+    if (!second) throw new Error("missing reconnected event source");
+    await act(async () => {
+      second.emit("replay_complete");
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(notes).toEqual([3]);
+  });
+
+  test("an Instant Read note replayed below the watermark is kept, not dropped with the replay's old rows", async () => {
+    const { root } = setupDom();
+    const notes: number[] = [];
+    const messages: number[] = [];
+    await act(async () => {
+      root.render(
+        <AgentSessionProvider
+          sessionId="00000000-0000-4000-8000-000000000001"
+          callbacks={{
+            onBootNote: (envelope) => notes.push(envelope.seq),
+            onMessage: (envelope) => messages.push(envelope.seq),
+          }}
+          sseUrlBuilder={(_sessionId, _token, afterSeq) => `/events?after_seq=${afterSeq}`}
+          resumeAfterSeq={5}
+          resumeStatusProbe={() => null}
+        >
+          <div />
+        </AgentSessionProvider>,
+      );
+    });
+    const source = FakeEventSource.instances[0];
+    if (!source) throw new Error("missing event source");
+    await act(async () => {
+      source.emit(
+        "message",
+        new MessageEvent("message", { data: JSON.stringify(messageEnvelope(4)), lastEventId: "4" }),
+      );
+      source.emit(
+        "message",
+        new MessageEvent("message", { data: JSON.stringify(bootNoteEnvelope(3)), lastEventId: "3" }),
+      );
+      source.emit("replay_complete");
+    });
+
+    expect(messages).toEqual([]);
+    expect(notes).toEqual([3]);
   });
 
   test("a first connection seeded from loaded history reads back a result stored before the stream attached", async () => {

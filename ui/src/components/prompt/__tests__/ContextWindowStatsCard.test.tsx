@@ -202,6 +202,31 @@ describe("ContextWindowStatsCard", () => {
     expect(html.match(/aria-live="polite"/g)).toHaveLength(1);
   });
 
+  test("pins the compaction footer in a popover, and puts it after the last section on the phone card", () => {
+    const stats = {
+      ...baseStats(),
+      compaction: {
+        state: {
+          kind: "read_only" as const,
+          action: null,
+          actionLabel: "View only",
+          description: "Only project editors can compact this chat's context.",
+          actionDisabled: true,
+          canCompact: false,
+          announcement: "",
+        },
+        latestReceipt: null,
+      },
+    };
+    const footer = (html: string) =>
+      html.match(/<section aria-label="Context compaction status" class="([^"]*)"/)?.[1] ?? "";
+
+    expect(footer(renderToString(<ContextWindowStatsCard stats={stats} />))).toContain("sticky");
+    expect(footer(renderToString(<ContextWindowStatsCard stats={stats} compactionPlacement="inline" />))).not.toContain(
+      "sticky",
+    );
+  });
+
   test("focuses the stable Try again action when an immediate failure arrives", async () => {
     const { document, window } = parseHTML("<!doctype html><html><body><div id='root'></div></body></html>");
     let focusedElement: Element | null = null;

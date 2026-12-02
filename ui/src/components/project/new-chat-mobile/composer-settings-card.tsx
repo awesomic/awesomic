@@ -1,7 +1,7 @@
 import { cva } from "class-variance-authority";
 import { ArrowLeft, UserRound } from "lucide-react";
 import { type ReactNode, type RefObject, useMemo, useRef, useState } from "react";
-import type { AgentModelId, AgentReasoningEffort, ImageModelId, VideoModelId } from "@/api/agent-session";
+import type { AgentModelId, AgentReasoningEffort, ImageModelId, SessionSkill, VideoModelId } from "@/api/agent-session";
 import type { Project } from "@/api/projects";
 import { FolderIcon } from "@/components/icons";
 import { Folder01Icon, UserIcon } from "@/components/maia/hugeicons";
@@ -38,12 +38,11 @@ import { cn } from "@/components/ui/cn";
 import { ScopedIcon } from "@/components/ui/scoped-icon";
 import type { agentModelPickerGroups } from "@/lib/agent-model-toggles";
 import { getAgentModelOption, getReasoningLevel, reasoningControlFor } from "@/lib/agent-models";
-import { type buildContextWindowStats, shouldShowContextWindowStats } from "@/lib/context-window-stats";
+import { type ContextWindowStats, shouldShowContextWindowStats } from "@/lib/context-window-stats";
 import { trialAgentReasoningEffort, useTrialModelPolicy } from "@/lib/trial-model-policy";
 import { ProjectPickerItems } from "../composer-project-picker";
 import type { ComposerTalentMode } from "../use-composer-talent-mode";
-
-type SettingsTab = "project" | "model" | "effort" | "context" | "expert";
+import { availableSettingsTab, type SettingsTab } from "./composer-settings-tab";
 
 /**
  * The tabs are one segmented control, as the phone's Agent/Human switch: a soft track, each setting
@@ -100,22 +99,41 @@ function tabCount(length: number): 2 | 3 | 4 {
   return length === 3 ? 3 : 4;
 }
 
+/**
+ * The capsule keeps one width per host, so a setting that comes or goes (Effort on a model without
+ * it) never moves the row: four slots on the new-chat row (project first), three in a chat.
+ */
+const CAPSULE_CLASS = cva("h-11 min-h-11 shrink-0 justify-start gap-0! rounded-full! px-0.5! font-normal", {
+  variants: { slots: { 3: "w-28", 4: "w-38" } },
+});
+
 function CapsuleSlot({ children, className }: { children: ReactNode; className?: string }) {
   return <span className={cn("flex size-9 shrink-0 items-center justify-center", className)}>{children}</span>;
 }
 
+/** The new-chat row picks the project its chat starts in; a chat already has one, so it passes none. */
+export interface ComposerSettingsProject {
+  projects: readonly Project[];
+  selected: Project | null;
+  /** Why the project cannot change right now (attachments added, projects loading), or null. */
+  lockReason: string | null;
+  createDisabled: boolean;
+  onChange: (projectId: string) => void;
+}
+
 interface ComposerSettingsCardProps {
-  talentMode: ComposerTalentMode;
+  /** Agent or Human on the new-chat row; a chat always talks to the agent and passes null. */
+  talentMode: ComposerTalentMode | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   disabled: boolean;
+  /**
+   * The agent is working: Model and Effort hold until it stops, while Context stays readable (and
+   * Compact reachable), so the card opens on it.
+   */
+  agentSettingsLocked?: boolean;
   editorRef: RefObject<PromptComposerEditorHandle | null>;
-  projects: readonly Project[];
-  selectedProject: Project | null;
-  /** Why the project cannot change right now (attachments added, projects loading), or null. */
-  projectLockReason: string | null;
-  createProjectDisabled: boolean;
-  onProjectChange: (projectId: string) => void;
+  project: ComposerSettingsProject | null;
   model: AgentModelId;
   favoriteModel: AgentModelId | null;
   defaultImageModel: ImageModelId | null;
@@ -128,26 +146,29 @@ interface ComposerSettingsCardProps {
   reasoningEffort: AgentReasoningEffort;
   fixedReasoningEffort: AgentReasoningEffort | undefined;
   onReasoningEffortChange: (effort: AgentReasoningEffort) => void;
-  contextStats: ReturnType<typeof buildContextWindowStats>;
+  contextStats: ContextWindowStats | null;
+  /** A chat's context tab carries what its desktop popover does: loaded skills, spend and Compact. */
+  loadedSkills?: readonly SessionSkill[];
+  sessionSpendUsd?: number | null;
+  onCompact?: () => void;
+  compacting?: boolean;
 }
 
 /**
- * The phone new-chat row's settings capsule — project, then the mode's settings, as icons — and the
+ * The phone composer's settings capsule — project, then the mode's settings, as icons — and the
  * card it opens above the composer: one pill tab per setting (Project · Model · Effort · Context for
  * the Agent, Project · Expert for a Human), each showing the same list its own sheet shows elsewhere.
- * A pick closes the card; Context is information only.
+ * Inside a chat there is no project to pick, so the capsule and the card start at Model.
+ * A pick closes the card; Context is information only (plus Compact in a chat).
  */
 export function ComposerSettingsCard({
   talentMode,
   open,
   onOpenChange,
   disabled,
+  agentSettingsLocked = false,
   editorRef,
-  projects,
-  selectedProject,
-  projectLockReason,
-  createProjectDisabled,
-  onProjectChange,
+  project,
   model,
   favoriteModel,
   defaultImageModel,
@@ -161,10 +182,14 @@ export function ComposerSettingsCard({
   fixedReasoningEffort,
   onReasoningEffortChange,
   contextStats,
+  loadedSkills,
+  sessionSpendUsd,
+  onCompact,
+  compacting,
 }: ComposerSettingsCardProps) {
-  const { responsibility } = talentMode;
-  const human = responsibility === "human";
-  const [tab, setTab] = useState<SettingsTab>("project");
+  const human = talentMode?.responsibility === "human";
+  const selectedProject = project?.selected ?? null;
+  const [tab, setTab] = useState<SettingsTab>(project ? "project" : "model");
   const [query, setQuery] = useState("");
   const [modelView, setModelView] = useState<"root" | "image" | "video">("root");
   const [keyboardNav, setKeyboardNav] = useState(false);
@@ -172,23 +197,29 @@ export function ComposerSettingsCard({
   const effort = fixedReasoningEffort ?? trialAgentReasoningEffort(trialPolicy, model, savedReasoningEffort);
   const effortLevel = getReasoningLevel(effort);
   const showEffort = reasoningControlFor(model) !== "none";
-  const showContext = shouldShowContextWindowStats(contextStats);
-  const talentPick = resolveTalentPick({
-    talents: talentMode.talents,
-    assigneeId: talentMode.preferredTalentId,
-    bestMatchAvailable: talentMode.humanMatchEnabled,
-    expertPicked: talentMode.expertPicked,
-    teammates: talentMode.teammates,
-    teammateId: talentMode.teammateId,
-  });
+  const shownContext = shouldShowContextWindowStats(contextStats) ? contextStats : null;
+  const talentPick = talentMode
+    ? resolveTalentPick({
+        talents: talentMode.talents,
+        assigneeId: talentMode.preferredTalentId,
+        bestMatchAvailable: talentMode.humanMatchEnabled,
+        expertPicked: talentMode.expertPicked,
+        teammates: talentMode.teammates,
+        teammateId: talentMode.teammateId,
+      })
+    : null;
 
-  const tabs: { value: SettingsTab; label: string; icon: ReactNode }[] = [
-    {
-      value: "project",
-      label: "Project",
-      icon: <ScopedIcon lucide={FolderIcon} hugeicons={Folder01Icon} className="size-4" />,
-    },
-    ...(human
+  const tabs: { value: SettingsTab; label: string; icon: ReactNode; disabled?: boolean }[] = [
+    ...(project
+      ? [
+          {
+            value: "project" as const,
+            label: "Project",
+            icon: <ScopedIcon lucide={FolderIcon} hugeicons={Folder01Icon} className="size-4" />,
+          },
+        ]
+      : []),
+    ...(human && talentMode
       ? talentMode.assigneePickerAvailable
         ? [
             {
@@ -199,24 +230,30 @@ export function ComposerSettingsCard({
           ]
         : []
       : [
-          { value: "model" as const, label: "Model", icon: <AgentBrandIcon model={getAgentModelOption(model)} /> },
+          {
+            value: "model" as const,
+            label: "Model",
+            icon: <AgentBrandIcon model={getAgentModelOption(model)} />,
+            disabled: agentSettingsLocked,
+          },
           ...(showEffort
             ? [
                 {
                   value: "effort" as const,
                   label: "Effort",
                   icon: <MobileReasoningBars activeBars={effortLevel.bars} />,
+                  disabled: agentSettingsLocked,
                 },
               ]
             : []),
-          ...(showContext
+          ...(shownContext
             ? [
                 {
                   value: "context" as const,
                   label: "Context",
                   icon: (
-                    <span className={cn("flex", contextRingToneClass(contextStats.tone))}>
-                      <MobileContextRing percent={contextStats.usedPercent} />
+                    <span className={cn("flex", contextRingToneClass(shownContext.tone))}>
+                      <MobileContextRing percent={shownContext.usedPercent} />
                     </span>
                   ),
                 },
@@ -224,19 +261,22 @@ export function ComposerSettingsCard({
             : []),
         ]),
   ];
-  // A tab the mode no longer offers (Effort after switching to Human) falls back to Project.
-  const activeTab = tabs.some((entry) => entry.value === tab) ? tab : "project";
+  // A tab the card no longer offers (Effort after switching to Human, Model while the agent works)
+  // falls back to the first one it does.
+  const activeTab = availableSettingsTab(tabs, tab);
   const changeTab = (next: string) => {
     setTab(next as SettingsTab);
     setQuery("");
     setModelView("root");
   };
   // Every close — a pick, outside tap, Escape — goes through here: Radix does not call `onOpenChange`
-  // when `open` turns false from outside, and the card stays mounted, so it reopens on Project, unfiltered.
+  // when `open` turns false from outside, and the card stays mounted, so it reopens on its first tab, unfiltered.
   const handleOpenChange = (next: boolean) => {
     onOpenChange(next);
+    // Opening commits the tab on screen, so the card does not jump once a held tab frees up.
+    if (next && activeTab !== tab) setTab(activeTab);
     if (!next) {
-      changeTab("project");
+      changeTab(project ? "project" : "model");
       setKeyboardNav(false);
     }
   };
@@ -266,19 +306,21 @@ export function ComposerSettingsCard({
           type="button"
           variant="secondary"
           size="sm"
-          disabled={disabled}
+          disabled={disabled || (agentSettingsLocked && !shownContext)}
           aria-label={
-            human
-              ? `Settings: ${selectedProject?.name ?? "No project"}, ${talentPick.label}`
-              : `Settings: ${selectedProject?.name ?? "No project"}, ${getAgentModelOption(model).label}`
+            project
+              ? `Settings: ${selectedProject?.name ?? "No project"}, ${human && talentPick ? talentPick.label : getAgentModelOption(model).label}`
+              : `Settings: ${getAgentModelOption(model).label}`
           }
           data-composer-settings-capsule=""
-          className="h-11 min-h-11 w-38 shrink-0 justify-start gap-0! rounded-full! px-0.5! font-normal"
+          className={CAPSULE_CLASS({ slots: project ? 4 : 3 })}
         >
-          <CapsuleSlot>
-            <ScopedIcon lucide={FolderIcon} hugeicons={Folder01Icon} className="size-4" />
-          </CapsuleSlot>
-          {human ? (
+          {project ? (
+            <CapsuleSlot>
+              <ScopedIcon lucide={FolderIcon} hugeicons={Folder01Icon} className="size-4" />
+            </CapsuleSlot>
+          ) : null}
+          {human && talentPick ? (
             talentPick.needsTeammatePick ? (
               // Send waits for a pick, so the capsule says so instead of showing a bare person icon.
               <span className="min-w-0 truncate pr-2.5 pl-0.5 text-xs text-foreground">{talentPick.label}</span>
@@ -297,9 +339,9 @@ export function ComposerSettingsCard({
                   <MobileReasoningBars activeBars={effortLevel.bars} />
                 </CapsuleSlot>
               ) : null}
-              {showContext ? (
-                <CapsuleSlot className={contextRingToneClass(contextStats.tone)}>
-                  <MobileContextRing percent={contextStats.usedPercent} />
+              {shownContext ? (
+                <CapsuleSlot className={contextRingToneClass(shownContext.tone)}>
+                  <MobileContextRing percent={shownContext.usedPercent} />
                 </CapsuleSlot>
               ) : null}
             </>
@@ -332,42 +374,50 @@ export function ComposerSettingsCard({
         >
           <TabsList className={TAB_LIST_CLASS({ count: tabCount(tabs.length) })}>
             {tabs.map((entry) => (
-              <TabsTrigger key={entry.value} value={entry.value} aria-label={entry.label} className={TAB_TRIGGER_CLASS}>
+              <TabsTrigger
+                key={entry.value}
+                value={entry.value}
+                aria-label={entry.label}
+                disabled={entry.disabled}
+                className={TAB_TRIGGER_CLASS}
+              >
                 {entry.icon}
                 {entry.label}
               </TabsTrigger>
             ))}
           </TabsList>
-          <TabsContent
-            value="project"
-            className={cn("flex min-h-0 flex-1 flex-col", PICKER_TAB_CLASS, !keyboardNav && QUIET_HIGHLIGHT_CLASS)}
-          >
-            {projectLockReason ? (
-              <p className="px-1 pt-1 pb-2 text-sm text-muted-foreground">{projectLockReason}</p>
-            ) : null}
-            <PickerCommand
-              surface="sheet"
-              title="Project"
-              searchPlaceholder="Search projects…"
-              query={query}
-              onQueryChange={setQuery}
+          {project ? (
+            <TabsContent
+              value="project"
+              className={cn("flex min-h-0 flex-1 flex-col", PICKER_TAB_CLASS, !keyboardNav && QUIET_HIGHLIGHT_CLASS)}
             >
-              {(currentQuery, surface) => (
-                <ProjectPickerItems
-                  query={currentQuery}
-                  surface={surface}
-                  projects={projects}
-                  selectedProjectId={selectedProject?.id ?? null}
-                  createDisabled={createProjectDisabled}
-                  disabled={projectLockReason !== null}
-                  onPick={(projectId) => {
-                    close();
-                    onProjectChange(projectId);
-                  }}
-                />
-              )}
-            </PickerCommand>
-          </TabsContent>
+              {project.lockReason ? (
+                <p className="px-1 pt-1 pb-2 text-sm text-muted-foreground">{project.lockReason}</p>
+              ) : null}
+              <PickerCommand
+                surface="sheet"
+                title="Project"
+                searchPlaceholder="Search projects…"
+                query={query}
+                onQueryChange={setQuery}
+              >
+                {(currentQuery, surface) => (
+                  <ProjectPickerItems
+                    query={currentQuery}
+                    surface={surface}
+                    projects={project.projects}
+                    selectedProjectId={selectedProject?.id ?? null}
+                    createDisabled={project.createDisabled}
+                    disabled={project.lockReason !== null}
+                    onPick={(projectId) => {
+                      close();
+                      project.onChange(projectId);
+                    }}
+                  />
+                )}
+              </PickerCommand>
+            </TabsContent>
+          ) : null}
           <TabsContent
             ref={modelPanelRef}
             value="model"
@@ -435,40 +485,51 @@ export function ComposerSettingsCard({
               CONTEXT_TAB_CLASS,
             )}
           >
-            {showContext ? <ContextWindowStatsCard stats={contextStats} /> : null}
+            {shownContext ? (
+              <ContextWindowStatsCard
+                stats={shownContext}
+                compactionPlacement="inline"
+                {...(loadedSkills ? { loadedSkills } : {})}
+                {...(sessionSpendUsd !== undefined ? { sessionSpendUsd } : {})}
+                {...(onCompact ? { onCompact } : {})}
+                {...(compacting ? { compacting } : {})}
+              />
+            ) : null}
           </TabsContent>
-          <TabsContent
-            value="expert"
-            className={cn("flex min-h-0 flex-1 flex-col", PICKER_TAB_CLASS, !keyboardNav && QUIET_HIGHLIGHT_CLASS)}
-          >
-            <PickerCommand
-              surface="sheet"
-              title="Assign to"
-              searchPlaceholder="Search people…"
-              query={query}
-              onQueryChange={setQuery}
+          {talentMode ? (
+            <TabsContent
+              value="expert"
+              className={cn("flex min-h-0 flex-1 flex-col", PICKER_TAB_CLASS, !keyboardNav && QUIET_HIGHLIGHT_CLASS)}
             >
-              {(currentQuery, surface) => (
-                <HumanAssigneeItems
-                  query={currentQuery}
-                  surface={surface}
-                  talents={talentMode.talents}
-                  assigneeId={talentMode.preferredTalentId}
-                  onChange={talentMode.setPreferredTalentId}
-                  bestMatchAvailable={talentMode.humanMatchEnabled}
-                  expertPicked={talentMode.expertPicked}
-                  talentPlanMissing={talentMode.talentPlanMissing}
-                  teammates={talentMode.teammates}
-                  teammateId={talentMode.teammateId}
-                  onTeammateChange={talentMode.pickTeammate}
-                  projectName={selectedProject?.name ?? null}
-                  viewerCanAddToProject={talentMode.viewerCanAddToProject}
-                  projectAccessKnown={talentMode.rosterCurrent}
-                  onDone={close}
-                />
-              )}
-            </PickerCommand>
-          </TabsContent>
+              <PickerCommand
+                surface="sheet"
+                title="Assign to"
+                searchPlaceholder="Search people…"
+                query={query}
+                onQueryChange={setQuery}
+              >
+                {(currentQuery, surface) => (
+                  <HumanAssigneeItems
+                    query={currentQuery}
+                    surface={surface}
+                    talents={talentMode.talents}
+                    assigneeId={talentMode.preferredTalentId}
+                    onChange={talentMode.setPreferredTalentId}
+                    bestMatchAvailable={talentMode.humanMatchEnabled}
+                    expertPicked={talentMode.expertPicked}
+                    talentPlanMissing={talentMode.talentPlanMissing}
+                    teammates={talentMode.teammates}
+                    teammateId={talentMode.teammateId}
+                    onTeammateChange={talentMode.pickTeammate}
+                    projectName={selectedProject?.name ?? null}
+                    viewerCanAddToProject={talentMode.viewerCanAddToProject}
+                    projectAccessKnown={talentMode.rosterCurrent}
+                    onDone={close}
+                  />
+                )}
+              </PickerCommand>
+            </TabsContent>
+          ) : null}
         </Tabs>
       </PopoverContent>
     </Popover>

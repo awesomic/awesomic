@@ -1,3 +1,4 @@
+import { cva } from "class-variance-authority";
 import { type ReactElement, useEffect, useRef } from "react";
 import type { SessionSkill } from "@/api/agent-session";
 import { cn } from "@/components/ui/cn";
@@ -14,9 +15,24 @@ interface ContextWindowStatsCardProps {
   /** When provided, shows a manual "Compact context" action. Omitted while a turn is running. */
   onCompact?: () => void;
   compacting?: boolean;
+  /**
+   * Where the compaction status sits. `pinned` keeps it on screen at the foot of a scrolling popover or
+   * sheet; `inline` puts it right after the last section, for a fixed-height phone card where a pinned
+   * block would cover the list above it.
+   */
+  compactionPlacement?: "pinned" | "inline";
 }
 
 const VISIBLE_LOADED_SKILLS = 4;
+
+const compactionSectionVariants = cva("flex flex-col gap-2", {
+  variants: {
+    placement: {
+      pinned: "sticky bottom-0 -mx-3 -mb-3 bg-popover px-3 pt-1 pb-3",
+      inline: "",
+    },
+  },
+});
 
 export function ContextWindowStatsCard({
   stats,
@@ -26,6 +42,7 @@ export function ContextWindowStatsCard({
   monthlyUsageLoading,
   onCompact,
   compacting,
+  compactionPlacement = "pinned",
 }: ContextWindowStatsCardProps): ReactElement {
   const compactionActionRef = useRef<HTMLButtonElement | null>(null);
   const compaction = stats.compaction;
@@ -205,7 +222,7 @@ export function ContextWindowStatsCard({
           <div className="-mx-3 h-px bg-border" />
           <section
             aria-label="Context compaction status"
-            className="sticky bottom-0 -mx-3 -mb-3 flex flex-col gap-2 bg-popover px-3 pt-1 pb-3"
+            className={compactionSectionVariants({ placement: compactionPlacement })}
           >
             <p className="text-xs text-muted-foreground">{compaction.state.description}</p>
             <p aria-live="polite" aria-atomic="true" className="sr-only">

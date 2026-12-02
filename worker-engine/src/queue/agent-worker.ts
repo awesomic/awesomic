@@ -110,6 +110,7 @@ import {
 } from "@/agent/provider-auth/scripted-turns.ts";
 import { resolveScriptedTurnConfig } from "@/agent/provider-auth/staging-fake-provider.ts";
 import { assertThinCodexAuthSource } from "@/agent/providers/codex/thin-runtime.ts";
+import { removeChatContextProviderCredentialStores } from "@/agent/providers/provider-credential-stores.ts";
 import { type AgentProviderRegistry, createAgentProviderRegistry } from "@/agent/providers/registry.ts";
 import type { AgentQuestionRuntime } from "@/agent/questions.ts";
 import { acquiredRuntimeRouteFacts } from "@/agent/route-facts.ts";
@@ -141,6 +142,7 @@ import { resolveTaskRuntimeSkillState } from "@/agent/skill-bindings.ts";
 import {
   agentPostPromptText,
   buildInstantReadConversationContinuationPrompt,
+  buildInstantReadPendingPrompt,
   loadTaskConversationContextPrompt,
   splitTurnContextPreamble,
 } from "@/agent/task-conversation-context.ts";
@@ -197,6 +199,7 @@ import { resolveTransferAction } from "@/projects/transfer-turn-capability.ts";
 import { parseWorkspaceModelEnabled } from "@/projects/workspace-model-flag.ts";
 import { createCursorFusionWorkerHooks } from "@/queue/cursor-fusion-worker.ts";
 import { createCursorTurnBudgetTracker } from "@/queue/cursor-turn-budget.ts";
+import { type InstantReadTurn, startInstantReadTurn } from "@/queue/instant-read-turn.ts";
 import type { JobOwnershipLock } from "@/queue/job-ownership-lock.ts";
 import { reconcilePrivateFsOperationLifecycle } from "@/queue/private-fs-operation-lifecycle.ts";
 import {
@@ -244,6 +247,7 @@ import {
   promptSkillsForTurn,
   providerSessionCoreFromOptions,
   resolveThinTurnRouting,
+  suppressesCapabilitySeed,
 } from "@/queue/thin-turn-routing.ts";
 import {
   AgentPromptResolutionError,
@@ -298,11 +302,9 @@ import { createWarmLeaseIdleDestroyGuard } from "@/sandbox/warm-lease-idle-guard
 import { cursorProviderEnabled, cursorRouteInIsolatedRuntimes, loadConfigSafe } from "@/shared/config.ts";
 import { createLogger, formatErrorChain, type Logger } from "@/shared/logger.ts";
 import {
-  AGENT_BOOT_NOTE_KIND_INSTANT_READ,
   type AgentEventEnvelope,
   type AgentSessionStatus,
   CONTEXT_COMPACTION_ERROR_CODES,
-  isAgentEventOf,
   isAgentInterruptReason,
 } from "@/shared/types/events.ts";
 import {
@@ -940,6 +942,8 @@ export function createAgentWorker(deps: AgentWorkerDeps): AgentWorker {
   const now = deps.now ?? Date.now;
   const turnFailureStore = deps.turnFailureStore ?? (deps.pool ? createTurnFailureStore(deps.pool) : null);
   const turnRetryCoordinator = createTurnRetryCoordinator(turnFailureStore);
+  // A new chat's first turn whose Instant Read runs beside it, by session.
+  const instantReadTurnsBySession = new Map<string, InstantReadTurn>();
   const {
     appendSyntheticWorkerError,
     appendTaskVmRecoveryLifecycle,
@@ -947,7 +951,15 @@ export function createAgentWorker(deps: AgentWorkerDeps): AgentWorker {
     appendTerminalLifecycle,
     appendProviderAuthTerminalFailure,
     settleFailureStreak,
-  } = createAgentWorkerLifecycle({ store: deps.store, bus: deps.bus, log });
+  } = createAgentWorkerLifecycle({
+    store: deps.store,
+    bus: deps.bus,
+    log,
+    serializeSeqWrite: (sessionId, write) => {
+      const instantReadTurn = instantReadTurnsBySession.get(sessionId);
+      return instantReadTurn ? instantReadTurn.exclusiveSeqWrite(write) : write(0);
+    },
+  });
   const taskVmRecovery = createAgentWorkerTaskVmRecovery({
     loadMessages: (sessionId) => deps.store.loadMessages(sessionId),
     append: appendTaskVmRecoveryLifecycle,
@@ -1916,6 +1928,8 @@ export function createAgentWorker(deps: AgentWorkerDeps): AgentWorker {
       });
     };
     let providerExecutionStarted = false;
+    // Instant Read running beside this turn; settled at prompt time, abandoned on any earlier exit.
+    let instantReadTurn: InstantReadTurn | null = null;
     let runtimeTurnLockLease: RuntimeTurnLockLease | null = null;
     // Separate PROJECT-scoped fail-fast fence shared by every execution core
     // that can write the canonical project tree (see acquire site below).
@@ -2236,6 +2250,9 @@ export function createAgentWorker(deps: AgentWorkerDeps): AgentWorker {
         claimedWorkspaceModelEnabled,
       );
       let instantReadAssistantMessage: string | null = null;
+      // Set when the note was still being written as the prompt was composed.
+      let instantReadPending = false;
+      let instantReadReservedSeq: number | null = null;
       const requestedRootModel =
         payload.model ?? session.requested_model ?? DEFAULT_MODEL_BY_PROVIDER[session.provider];
       const effectiveRootModel =
@@ -2283,7 +2300,11 @@ export function createAgentWorker(deps: AgentWorkerDeps): AgentWorker {
         !brokeredProvisioningRequired &&
         session.provider !== "cursor"
       ) {
-        const instantRead = await runInstantReadFailOpen(deps.instantRead, {
+        // Beside the turn, never in front of it: locks, the workspace push and
+        // the runtime start now, and the prompt waits for the note only if it
+        // is already being written (`queue/instant-read-turn.ts`).
+        const instantReadRunner = deps.instantRead;
+        const instantReadInput = {
           taskId,
           sessionId,
           turnId: payload.messageId,
@@ -2294,14 +2315,20 @@ export function createAgentWorker(deps: AgentWorkerDeps): AgentWorker {
           attachmentKinds: promptAttachments.map((attachment) => attachment.type),
           runtimeLocation: resolveInstantReadRuntimeLocation(runtimeBackendKind, activeRuntime?.server.region),
           firstTurnCandidate: true,
-        });
-        if (
-          instantRead &&
-          isAgentEventOf(instantRead, "boot_note") &&
-          instantRead.content.kind === AGENT_BOOT_NOTE_KIND_INSTANT_READ
-        ) {
-          instantReadAssistantMessage = instantRead.content.text;
-        }
+        };
+        instantReadTurn = instantReadRunner
+          ? startInstantReadTurn(
+              (persistSlot) => runInstantReadFailOpen(instantReadRunner, { ...instantReadInput, persistSlot }),
+              (error) =>
+                log.error("instant read usage not recorded after the turn moved on", {
+                  task_id: taskId,
+                  session_id: sessionId,
+                  turn_id: payload.messageId,
+                  error: formatErrorChain(error),
+                }),
+            )
+          : null;
+        if (instantReadTurn) instantReadTurnsBySession.set(sessionId, instantReadTurn);
       }
       const { videoStudioEnabled, videoContext: promptVideoContext } = preTurnErr
         ? { videoStudioEnabled: false, videoContext: null }
@@ -2328,6 +2355,7 @@ export function createAgentWorker(deps: AgentWorkerDeps): AgentWorker {
             }),
           );
         }
+        if (instantReadPending) return withPreamble(buildInstantReadPendingPrompt({ userMessage: currentPrompt }));
         if (deps.loadTaskConversationContext) {
           return withPreamble(
             await deps.loadTaskConversationContext({
@@ -2397,6 +2425,11 @@ export function createAgentWorker(deps: AgentWorkerDeps): AgentWorker {
       // The briefing profile must cross the classic adapters that enforce its
       // native no-tool mode. Thin CLIs intentionally fail closed for it.
       const usesThinCore = session.purpose === "human_briefing" ? false : effectiveCore === "thin";
+      const capabilitySeedSuppressed = suppressesCapabilitySeed({
+        usesThinCore,
+        provider: session.provider,
+        hasChatContext: chatContextRoot !== null,
+      });
       const compactionPool = deps.pool;
       const deferredRequest =
         !preTurnErr && compactionPool ? await getDeferredCompactionRequest(compactionPool, sessionId) : null;
@@ -2630,6 +2663,11 @@ export function createAgentWorker(deps: AgentWorkerDeps): AgentWorker {
       runtimeTurnLockLease = turnLocks.runtimeLease;
       projectTreeTurnLease = turnLocks.projectLease;
       preTurnErr ??= await resolveLockedProjectRuntimeRefusal(runtimeAdmission, deps.runtimeServerStore);
+      // A remote turn's workspace push removes them on both sides; a host-lane
+      // provider runs in the chat's own context, so remove them here instead.
+      if (!preTurnErr && chatContextRoot && runtimeBackendKind === "host") {
+        await removeChatContextProviderCredentialStores(session.cwd_path, chatContextRoot);
+      }
       // Off its Drive, Files is the truth: re-seed a stale host folder under the whole-turn lease.
       if (!preTurnErr && taskProjectId && claimedWorkspaceModelEnabled && !projectOnDrive) {
         await deps.projectDrive?.prepareCopyRuntimeTree(taskProjectId, session.cwd_path, ac.signal);
@@ -2926,11 +2964,11 @@ export function createAgentWorker(deps: AgentWorkerDeps): AgentWorker {
           provider: session.provider,
           chatContextRoot,
           filesystemPolicy: initialFilesystemPolicy,
-          // Thin core gets no capability or saved-skill seed. Thin Codex still
-          // sees `.codex/skills` via the chat-context push and CODEX_HOME.
+          // A thin turn's prompt advertises no saved-skill catalog. Thin Codex
+          // still finds the catalog files the seed delivers into CODEX_HOME.
           savedSkillCatalogStatus: usesThinCore ? undefined : effectiveSavedSkillCatalogStatus,
-          includeSavedSkillCatalog: usesThinCore ? false : skillConfig.savedSkillCatalogStatus === "ready",
-          suppressCapabilitySeed: usesThinCore,
+          includeSavedSkillCatalog: capabilitySeedSuppressed ? false : skillConfig.savedSkillCatalogStatus === "ready",
+          suppressCapabilitySeed: capabilitySeedSuppressed,
           restoreRequired: runtimeBackendKind === "vercel" && acq.sandbox.workspaceRestoreRequired === true,
           warmLeaseReused: await resolveWorkspaceRuntimeReuse({
             runtimeBackendKind,
@@ -3680,8 +3718,8 @@ export function createAgentWorker(deps: AgentWorkerDeps): AgentWorker {
                 ...input,
                 // Keep recovery capability delivery keyed to the same effective
                 // core as the original sandbox admission.
-                includeSavedSkillCatalog: !usesThinCore && effectiveSavedSkillCatalogStatus === "ready",
-                suppressCapabilitySeed: usesThinCore,
+                includeSavedSkillCatalog: !capabilitySeedSuppressed && effectiveSavedSkillCatalogStatus === "ready",
+                suppressCapabilitySeed: capabilitySeedSuppressed,
               }),
             seedDependencies: deps,
             ...(deps.probeVercelSandboxPresence ? { probePresence: deps.probeVercelSandboxPresence } : {}),
@@ -3756,6 +3794,8 @@ export function createAgentWorker(deps: AgentWorkerDeps): AgentWorker {
                 githubToken: Boolean(gitCredential),
               }),
               initialSdkSessionId: effectiveProviderSessionId,
+              // The Instant Read note still being written keeps the slot before the turn's rows.
+              ...(instantReadReservedSeq !== null ? { seqFloor: instantReadReservedSeq } : {}),
               staleProviderSessionId: session.provider_session_id,
               buildTurnInput,
               store: deps.store,
@@ -3842,6 +3882,17 @@ export function createAgentWorker(deps: AgentWorkerDeps): AgentWorker {
                 : {}),
               signal: ac.signal,
             });
+
+      // The provider prompt and the turn's first sequence number are fixed here,
+      // before the brokered-spend watch starts: a throw here (an Instant Read
+      // ledger failure, a failed sequence read) has no `finally` to stop it.
+      if (instantReadTurn && preTurnErr) await instantReadTurn.abandon();
+      else if (instantReadTurn) {
+        const instantRead = await instantReadTurn.settleForProviderPrompt(() => deps.store.latestSeq(sessionId));
+        instantReadAssistantMessage = instantRead.note;
+        instantReadPending = instantRead.reservedSeq !== null;
+        instantReadReservedSeq = instantRead.reservedSeq;
+      }
 
       // Codex reports usage only when its CLI exits; what the host broker
       // recorded for this turn (Vercel sandbox or attached runtime) is the
@@ -4528,6 +4579,7 @@ export function createAgentWorker(deps: AgentWorkerDeps): AgentWorker {
       if (interrupted) await continueAfterStudioCut(budgetStopped);
       return { kind: "settled" };
     } catch (err) {
+      await instantReadTurn?.abandon();
       await releaseProjectTreeSaveWindow();
       // The turn died inside its acquisition window. Name which of the three
       // outcomes it was: a cancelled turn is nobody's incident, while an
@@ -4665,6 +4717,12 @@ export function createAgentWorker(deps: AgentWorkerDeps): AgentWorker {
       }
       throw err;
     } finally {
+      // Every exit before the provider prompt (refusals, requeues, throws) drops a
+      // still-running Instant Read; once the prompt has settled it, this is a no-op.
+      await instantReadTurn?.abandon();
+      if (instantReadTurn && instantReadTurnsBySession.get(sessionId) === instantReadTurn) {
+        instantReadTurnsBySession.delete(sessionId);
+      }
       await releaseProjectTreeSaveWindow();
       // A non-warm runtime has no owner after this turn, so stop its heartbeat
       // before release (an in-flight beat would otherwise 4xx on the stopped

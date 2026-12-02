@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
+import { AwesomicUnlock } from "@/components/awesomic/AwesomicUnlock";
 import { Search01Icon } from "@/components/maia/hugeicons";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/maia/input-group";
 import { ToggleGroup, ToggleGroupItem } from "@/components/maia/toggle-group";
@@ -163,8 +164,18 @@ export function ExploreCatalog() {
           <div className="style-mira w-full" data-explore-tab={tab}>
             {tab === "featured" ? <ExploreFeatured /> : null}
             {tab === "agents" ? <ExploreAgents query={catalogQuery} /> : null}
-            {tab === "skills" ? <ExploreSkills query={catalogQuery} /> : null}
-            {tab === "apps" ? <ExploreApps query={catalogQuery} onCategoriesChange={setAppCategories} /> : null}
+            {tab === "skills" ? (
+              <>
+                <AwesomicUnlock kind="skills" />
+                <ExploreSkills query={catalogQuery} />
+              </>
+            ) : null}
+            {tab === "apps" ? (
+              <>
+                <AwesomicUnlock kind="apps" />
+                <ExploreApps query={catalogQuery} onCategoriesChange={setAppCategories} />
+              </>
+            ) : null}
           </div>
         )}
       </div>

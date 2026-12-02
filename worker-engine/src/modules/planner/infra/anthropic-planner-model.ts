@@ -30,6 +30,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { studioProviderBillingRefusal } from "@/agent/provider-auth/studio-provider-billing.ts";
 import { createLogger } from "@/shared/logger.ts";
+import { serverProviderKey } from "@/shared/server-provider-keys.ts";
 import {
   PLANNER_CALL_CANCELLED,
   type PlannerCallEnd,
@@ -93,15 +94,26 @@ export interface AnthropicPlannerModelOptions {
   client?: PlannerModelClient;
 }
 
-let sharedClient: PlannerModelClient | null = null;
+let sharedClient: { key: string | undefined; client: PlannerModelClient } | null = null;
 
-/** One SDK client for every planner call, so its connections are reused. Throws without a key. */
+/**
+ * One SDK client for every planner call, so its connections are reused. Built with Studio's key
+ * from the accessor (env first, then a key saved in Settings → Models) and rebuilt when that key
+ * changes; the SDK never reads the environment on its own. Throws without a key.
+ */
 function defaultClient(): PlannerModelClient {
-  sharedClient ??= new Anthropic({
-    maxRetries: PLANNER_MAX_RETRIES,
-    timeout: PLANNER_TRANSPORT_TIMEOUT_MS,
-  }) as unknown as PlannerModelClient;
-  return sharedClient;
+  const key = serverProviderKey("anthropic");
+  if (!sharedClient || sharedClient.key !== key) {
+    sharedClient = {
+      key,
+      client: new Anthropic({
+        apiKey: key ?? null,
+        maxRetries: PLANNER_MAX_RETRIES,
+        timeout: PLANNER_TRANSPORT_TIMEOUT_MS,
+      }) as unknown as PlannerModelClient,
+    };
+  }
+  return sharedClient.client;
 }
 
 /** The planner's request: Haiku 5.5, adaptive thinking shown summarized, structured output. */

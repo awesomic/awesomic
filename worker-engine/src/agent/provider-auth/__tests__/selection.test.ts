@@ -6,6 +6,7 @@ import {
   createProviderAuthSelectionResolver,
   PROVIDER_AUTH_ACCOUNT_CANDIDATE_SQL,
   parsePersistedRootAuthor,
+  pickProviderAuthAccount,
   providerAuthSelectionReason,
   reusedSelectionNeedsRiskAck,
   type SelectionAccountCandidate,
@@ -232,6 +233,55 @@ describe("provider auth candidate choice", () => {
     expect(choose([limited])?.id).toBe(limited.id);
     // A limited account never outranks a ready one that is not limited, nor revives a parked one.
     expect(choose([limited, { ...second, status: "disabled" }])?.id).toBe(limited.id);
+  });
+
+  // 2026-11-30: a v1 proxy first and a v2 subscription second. A Vercel turn
+  // (v1) ran on the proxy, an Agent37 turn (v2) on the subscription. The order
+  // picks one account on every placement; the acknowledgement only gates it.
+  test("the first ready account decides the turn on every placement: lacking the terms gates it, never yields", () => {
+    const proxy = account({
+      id: crypto.randomUUID(),
+      position: 0,
+      risk_ack_version: 1,
+      connection_kind: "custom_proxy",
+    });
+    const subscription = account({ id: crypto.randomUUID(), position: 1, risk_ack_version: 2 });
+    for (const accounts of [
+      [proxy, subscription],
+      [subscription, proxy],
+    ]) {
+      const choose = (riskAckVersion: number) =>
+        chooseProviderAuthCandidate({
+          provider: "claude",
+          model: "claude-sonnet-5",
+          providerEnabled: true,
+          modelEnabled: true,
+          accounts,
+          riskAckVersion,
+        });
+      expect(choose(1)?.id).toBe(proxy.id);
+      expect(choose(2)).toBeNull();
+      expect(pickProviderAuthAccount(accounts, "claude", 1)).toEqual({ account: proxy, riskAckRequired: false });
+      expect(pickProviderAuthAccount(accounts, "claude", 2)).toEqual({ account: proxy, riskAckRequired: true });
+      expect(
+        providerAuthSelectionReason({
+          provider: "claude",
+          personalAuthEligible: true,
+          providerEnabled: true,
+          modelEnabled: true,
+          accounts,
+          candidate: null,
+          riskAckVersion: 2,
+        }),
+      ).toBe("risk_ack_required");
+    }
+    // A provider limit still yields to the next ready account, on every placement
+    // alike; that account is then the one the acknowledgement gates.
+    const limited = { ...subscription, position: 0, last_error_code: "provider_limit" };
+    const next = { ...proxy, position: 1 };
+    expect(pickProviderAuthAccount([limited, next], "claude", 2)).toEqual({ account: next, riskAckRequired: true });
+    expect(pickProviderAuthAccount([], "claude", 2)).toBeNull();
+    expect(pickProviderAuthAccount([{ ...proxy, status: "attention" }], "claude", 2)).toBeNull();
   });
 
   test("falls back to Studio for toggle, stale-risk, disabled, attention, and cross-provider candidates", () => {
@@ -998,7 +1048,9 @@ describe("sub-agent proxy selection", () => {
   });
 
   test("a child's proxy token needs the runner terms only when the turn runs on a persistent runner", async () => {
-    const { resolver, created } = resolverFor([codexProxy({ risk_ack_version: 1 })]);
+    // A second proxy that has the runner terms never stands in for the first.
+    const spare = codexProxy({ id: crypto.randomUUID(), position: 1, label: "Spare proxy" });
+    const { resolver, created } = resolverFor([codexProxy({ risk_ack_version: 1 }), spare]);
     expect(await resolver.hasChildProxy(childOfClaudeRoot)).toBe(true);
     expect(
       await resolver.hasChildProxy({ ...childOfClaudeRoot, runtimeBackendKind: RUNTIME_PROVIDER_CLOUD_RUNNER }),

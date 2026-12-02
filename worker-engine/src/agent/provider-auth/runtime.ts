@@ -233,12 +233,14 @@ export function createProviderAuthRuntime(input: {
     selection: ProviderAuthSelectionRow | null;
     resetProviderContinuity: boolean;
     riskAckRequired?: true;
+    riskAckAccountId?: string;
   }> {
     const resolution = await input.selectionResolver.resolve(params);
     return {
       selection: resolution.selection,
       resetProviderContinuity: resolution.resetProviderContinuity,
       ...(resolution.enabled && resolution.riskAckRequired ? { riskAckRequired: true as const } : {}),
+      ...(resolution.enabled && resolution.riskAckAccountId ? { riskAckAccountId: resolution.riskAckAccountId } : {}),
     };
   }
 

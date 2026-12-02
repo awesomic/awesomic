@@ -5,6 +5,7 @@ import {
   parseOnboardingState,
   WELCOME_REPLAY_PATH,
   welcomeReplayReplacesEntry,
+  withOnboardingFlag,
   withoutWelcomeReplay,
   withWelcome,
 } from "./onboarding-state";
@@ -45,5 +46,17 @@ describe("onboarding state", () => {
     expect(welcomeReplayReplacesEntry("/explore")).toBe(true);
     expect(welcomeReplayReplacesEntry("/projects/p1")).toBe(false);
     expect(welcomeReplayReplacesEntry("/settings/account")).toBe(false);
+  });
+
+  it("reads the invite-team flag beside the welcome and sets it without touching the welcome", () => {
+    const state = parseOnboardingState({
+      welcome: { status: "skipped", at: AT },
+      inviteTeam: { status: "done", at: AT },
+    });
+    expect(state).toEqual({ welcome: { status: "skipped", at: AT }, inviteTeam: { status: "done", at: AT } });
+    expect(withOnboardingFlag({ welcome: { status: "done", at: AT } }, "inviteTeam", "skipped", AT)).toEqual({
+      welcome: { status: "done", at: AT },
+      inviteTeam: { status: "skipped", at: AT },
+    });
   });
 });

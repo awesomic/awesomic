@@ -3,6 +3,8 @@
  *
  * POST   /auth/register     — register new user (public)
  * POST   /auth/install      — first-run owner account behind the setup code (public; auth-install.ts)
+ * POST   /auth/signin-code  — sign the owner in with the `./awesomic open` code (public; auth-first-run.ts)
+ * POST   /auth/me/credentials — the setup-link owner's first email + password (auth required; auth-first-run.ts)
  * POST   /auth/login         — login (public)
  * POST   /auth/verify-email  — verify email token (public)
  * POST   /auth/password-reset/request — request a password reset token (public)
@@ -23,6 +25,7 @@ import { buildSessionClearingCookies, buildSessionCookie } from "@/api/auth-cook
 import type { AuthContext } from "@/api/middleware/auth.ts";
 import { requestIdOf } from "@/api/request-id.ts";
 import { admissionDirectProviders } from "@/api/routes/admission-config.ts";
+import { createSetCredentialsHandler, createSigninCodeHandler } from "@/api/routes/auth-first-run.ts";
 import { assertInstalled, createInstallHandler } from "@/api/routes/auth-install.ts";
 import { createDevLoginAsHandler } from "@/api/routes/dev-login-as.ts";
 import { createDirectOAuthHandlers } from "@/api/routes/direct-oauth.ts";
@@ -36,7 +39,7 @@ import {
   AccessVerificationRequiredError,
   assertNoPendingAccessClaim,
 } from "@/auth/access-claim.ts";
-import { buildAppOrigin, escapeHtml } from "@/auth/auth-email.ts";
+import { appEmailLogoUrl, buildAppOrigin } from "@/auth/auth-email.ts";
 import {
   extractDomain,
   generateToken,
@@ -60,6 +63,7 @@ import { recordSignIn, type SignInMethod } from "@/auth/sign-in-record.ts";
 import { startIncludedSeatSync } from "@/billing/included-seat-sync.ts";
 import { isPlanPerMember } from "@/billing/plan-per-member.ts";
 import type { PgPool } from "@/db/pool.ts";
+import { buildFramedEmail, type EmailBody } from "@/email/email-layout.ts";
 import { createEmailSenderFromEnv, type EmailSender } from "@/email/email-sender.ts";
 import { CAN_SEND_TALENT_TASKS_SQL, canSendTalentTasks } from "@/marketplace/brief-seat.ts";
 import { loadMarketplaceConfig } from "@/marketplace/config.ts";
@@ -108,28 +112,16 @@ function requireRegistrationEmailDelivery(emailVerificationRequired: boolean): b
   return process.env.NODE_ENV === "production" && emailVerificationRequired;
 }
 
-export function buildVerificationEmail(
-  name: string,
-  verificationUrl: string,
-): { subject: string; html: string; text: string } {
-  const safeName = escapeHtml(name);
-  const safeUrl = escapeHtml(verificationUrl);
+export function buildVerificationEmail(name: string, verificationUrl: string): EmailBody {
   return {
-    subject: "Confirm your Awesomic email",
-    html: [
-      `<p>Hi ${safeName},</p>`,
-      "<p>Welcome to Awesomic. Please confirm your email so you can start creating:</p>",
-      `<p><a href="${safeUrl}">Confirm email</a></p>`,
-      "<p>This link expires in 24 hours. If you did not create this account, you can ignore this email.</p>",
-    ].join(""),
-    text: [
-      `Hi ${name},`,
-      "",
-      "Welcome to Awesomic. Please confirm your email so you can start creating:",
-      verificationUrl,
-      "",
-      "This link expires in 24 hours. If you did not create this account, you can ignore this email.",
-    ].join("\n"),
+    ...buildFramedEmail({
+      subject: "Confirm your Awesomic email",
+      logoUrl: appEmailLogoUrl(),
+      intro: [`Hi ${name},`, "Welcome to Awesomic. Please confirm your email so you can start creating:"],
+      button: { label: "Confirm email", url: verificationUrl },
+      outro: ["This link expires in 24 hours. If you did not create this account, you can ignore this email."],
+    }),
+    sender: "account",
   };
 }
 
@@ -1255,6 +1247,11 @@ export function createAuthHandlers(pool: PgPool, redis?: Redis, deps: AuthHandle
       // The first owner creates the account here, so the sign-in records as a registration.
       issueSession: (req, userId) => issueSessionResponse(req, userId, "register", 201),
     }),
+    handleSigninCode: createSigninCodeHandler({
+      pool,
+      issueSession: (req, userId) => issueSessionResponse(req, userId, "signin_code"),
+    }),
+    handleSetCredentials: createSetCredentialsHandler(pool),
     handleAdmission: async () =>
       jsonResponse({
         admission_mode: internalAdmissionMode,

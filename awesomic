@@ -21,13 +21,17 @@ Usage:
   ./awesomic setup [--no-open] [--build]
       Fill the generate-once block of worker-engine/.env, install the newest signed release,
       start Awesomic and the daily update trigger, then open (or with --no-open, print) the
-      one-time setup link where you create the owner account. When no signed release can be
-      installed (none published yet, or the release feed is unreachable), or with --build,
-      it builds the images from this checkout instead and leaves automatic updates off.
+      secret setup link that signs you in as the owner, no form to fill. It works until you
+      claim it, even after a restart. When no signed release can be installed (none
+      published yet, or the release feed is unreachable), or with --build, it builds the
+      images from this checkout instead and leaves automatic updates off.
   ./awesomic setup --owner-email <email> --owner-name <name> --owner-password-stdin
       Same, but create the owner from this shell instead of the setup link. The password is
       read from stdin. Needs INTERNAL_ADMISSION_MODE=invite-only (the default). Exit 3 when
       Awesomic is already installed.
+  ./awesomic open [--no-open]
+      Open (or print) a link that signs you in as the owner: the setup link while Awesomic is
+      not claimed yet, otherwise a one-time sign-in link that works for 10 minutes.
   ./awesomic update
       Install the newest signed release: verify, back up the database, let running chats
       finish, swap, and roll back by itself if the new version is unhealthy. The trigger
@@ -165,9 +169,7 @@ setup() {
     echo "Automatic updates are off: this Studio runs images built from this checkout, not a signed"
     echo "release. Moving to signed releases later: docs/self-hosting.md § Updates."
   fi
-  public_url="$(env_value PUBLIC_APP_URL)"
-  public_url="${public_url:-http://localhost}"
-  public_url="${public_url%/}"
+  public_url="$(public_app_url)"
 
   if [ -n "$email" ]; then
     "${COMPOSE[@]}" exec -T worker bun run scripts/create-admin.ts --email "$email" --name "$name" || status=$?
@@ -178,12 +180,54 @@ setup() {
 
   code="$(read_setup_code)" || die "could not reach the worker: ${COMPOSE[*]} logs worker"
   if [ -z "$code" ]; then
-    echo "Awesomic is already installed: sign in at $public_url/login."
+    echo "Awesomic is already installed: sign in at $public_url/login, or run ./awesomic open."
     exit "$EXIT_ALREADY_INSTALLED"
   fi
-  echo "Open this link once to create the owner account (it works until a restart):"
+  echo "Open this link to start using Awesomic (it works until you claim it, even after a restart):"
   echo "AWESOMIC_SETUP_URL=$public_url/install#code=$code"
   [ "$no_open" = 1 ] || open_url "$public_url/install#code=$code"
+}
+
+# The public app URL from worker-engine/.env, without a trailing slash.
+public_app_url() {
+  local url
+  url="$(env_value PUBLIC_APP_URL)"
+  url="${url:-http://localhost}"
+  printf '%s' "${url%/}"
+}
+
+# ./awesomic open: a link that signs the owner in. Shell access to the worker is owner authority,
+# so it needs no password: the unclaimed setup link, or a one-time 10-minute sign-in code
+# (worker-engine/src/auth/signin-code.ts). The code goes to this terminal only, never to a log.
+open_studio() {
+  local no_open=0 public_url code output
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --no-open) no_open=1; shift ;;
+      -h | --help) usage; exit 0 ;;
+      *) usage_error "unknown option: $1" ;;
+    esac
+  done
+  require_docker
+  [ -f "$ENV_FILE" ] || die "Awesomic is not set up here yet: run ./awesomic setup"
+  public_url="$(public_app_url)"
+
+  code="$(read_setup_code)" || die "could not reach the worker: start Awesomic with ./awesomic setup, or see ${COMPOSE[*]} logs worker"
+  if [ -n "$code" ]; then
+    echo "Open this link to start using Awesomic (it works until you claim it, even after a restart):"
+    echo "AWESOMIC_SETUP_URL=$public_url/install#code=$code"
+    [ "$no_open" = 1 ] || open_url "$public_url/install#code=$code"
+    return
+  fi
+
+  # create-admin prints the code line on stdout; its refusal (no owner yet) goes to stderr, shown as is.
+  output="$("${COMPOSE[@]}" exec -T worker bun run scripts/create-admin.ts --signin-code </dev/null)" ||
+    die "could not create a sign-in link: see the message above"
+  code="$(printf '%s\n' "$output" | sed -n 's/^AWESOMIC_SIGNIN_CODE=//p' | tail -n 1)"
+  [ -n "$code" ] || die "could not create a sign-in link: ${COMPOSE[*]} logs worker"
+  echo "Open this link to sign in (it works once, for 10 minutes):"
+  echo "AWESOMIC_SIGNIN_URL=$public_url/install#signin=$code"
+  [ "$no_open" = 1 ] || open_url "$public_url/install#signin=$code"
 }
 
 # ---------------------------------------------------------------------------------------------
@@ -249,17 +293,28 @@ read_trust() {
   fi
 }
 
-# cosign <dir> <command> <args…>, with <dir> read-only at /work and update/ at /trust.
+# cosign <dir> <command> <args…>: /work is a private copy of <dir>'s release.json and bundle (and the
+# public key as trust.key in key mode); nothing else is mounted.
 run_cosign() {
-  local dir="$1" command="$2" flags
+  local dir="$1" command="$2" flags share status=0
   shift 2
+  # The cosign image runs as its own user (65532), not as whoever runs this script, so it gets a
+  # directory of its own holding only what it reads: the release's release.json and bundle and the
+  # public key. The staging directory stays 0700 (mktemp): worker.log, which can carry the one-time
+  # setup code, is written there later.
+  share="$(mktemp -d "$dir/cosign.XXXXXX")"
+  cp "$dir/release.json" "$dir/release.json.bundle" "$share/" 2>/dev/null || true
   if [ -n "$TRUST_KEY" ]; then
-    flags=(--key "/trust/$TRUST_KEY" --insecure-ignore-tlog=true)
+    cp "$UPDATE_DIR/$TRUST_KEY" "$share/trust.key"
+    flags=(--key /work/trust.key --insecure-ignore-tlog=true)
   else
     flags=(--certificate-identity-regexp "$TRUST_IDENTITY" --certificate-oidc-issuer "$TRUST_ISSUER")
   fi
-  docker run --rm --network host -v "$dir:/work:ro" -v "$UPDATE_DIR:/trust:ro" "$COSIGN_IMAGE" \
-    "$command" "${flags[@]}" "$@" >/dev/null 2>&1
+  chmod 755 "$share" && chmod 644 "$share"/*
+  docker run --rm --network host -v "$share:/work:ro" "$COSIGN_IMAGE" \
+    "$command" "${flags[@]}" "$@" >/dev/null 2>&1 || status=$?
+  rm -rf "$share"
+  return "$status"
 }
 
 # release.json exactly as serializeReleaseFeed writes it, as `version V`, `image NAME REPO DIGEST`,
@@ -699,6 +754,7 @@ EOF
 
 case "${1:-}" in
   setup) shift; setup "$@" ;;
+  open) shift; open_studio "$@" ;;
   update) shift; update "$@" ;;
   -h | --help | help | "") usage ;;
   *) usage_error "unknown command: $1" ;;

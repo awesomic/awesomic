@@ -68,6 +68,43 @@ describe("./awesomic update installs a signed release", () => {
     expect(i.has(`update/releases/${A}/files/awesomic`)).toBe(true);
   });
 
+  test("a private umask still lets cosign, which runs as its own user, read the staged release", () => {
+    // mktemp makes the staging directory 0700 and a 0077 umask makes every file private; the fake
+    // docker refuses /work the way the real cosign image (uid 65532) does when others cannot read it.
+    const umask = join(i.fake, "umask-077.sh");
+    writeFileSync(umask, "umask 077\n");
+    const feed = i.publish(A);
+    expect(i.run(["update"], { BASH_ENV: umask }).code).toBe(0);
+    expect(pin("AWESOMIC_VERSION")).toBe(A);
+    expect(i.fakeLog("cosign.log")).toContain("verify-blob ");
+    for (const image of feed.images) expect(docker()).toContain(`pull -q ${image.repository}@${image.digest}`);
+  });
+
+  test("the staging directory stays private while worker.log, which can carry the setup code, is written", () => {
+    i.publish(A);
+    expect(update().code).toBe(0);
+    const modes = i.fakeLog("staging-modes").trim().split("\n");
+    expect(modes.length).toBeGreaterThan(0);
+    for (const mode of modes) expect(mode).toBe("drwx------");
+  });
+
+  test("key mode: a private public-key file is still read by cosign under a 0077 umask", () => {
+    const umask = join(i.fake, "umask-077.sh");
+    writeFileSync(umask, "umask 077\n");
+    const trust = i
+      .read("update/trust")
+      .split("\n")
+      .filter((line) => !/^(identity|issuer) /.test(line));
+    writeFileSync(join(i.dir, "update/trust"), [...trust, "key trust.pub", ""].join("\n"));
+    writeFileSync(join(i.dir, "update/trust.pub"), "-----BEGIN PUBLIC KEY-----\nfake\n-----END PUBLIC KEY-----\n", {
+      mode: 0o600,
+    });
+    i.publish(A);
+    expect(i.run(["update"], { BASH_ENV: umask }).code).toBe(0);
+    expect(pin("AWESOMIC_VERSION")).toBe(A);
+    expect(i.fakeLog("cosign.log")).toMatch(/verify-blob --key \S+\/trust\.key --insecure-ignore-tlog=true/);
+  });
+
   test("N-1 → N: backup, then drain, then swap, then start and health, each step logged", () => {
     i.publish(A);
     update();

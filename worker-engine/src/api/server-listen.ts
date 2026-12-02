@@ -4,6 +4,7 @@
  * proxies) in-sandbox agents call. `api/server.ts` builds the routes and hands
  * the rest of each request to `listenApiServer` as `handle`.
  */
+
 import type { Server } from "bun";
 import type { ChatEventBus } from "@/agent/chat-event-bus.ts";
 import { routeSandboxToolBroker, type SandboxToolBrokerRouteDeps } from "@/api/sandbox-tool-broker-routes.ts";
@@ -24,6 +25,7 @@ import {
   OPENROUTER_PROXY_PREFIX,
 } from "@/sandbox/proxy/handler.ts";
 import { agentActivitySideEvent } from "@/shared/agent-activity-wire.ts";
+import { serverProviderKey } from "@/shared/server-provider-keys.ts";
 import { AGENT_MESSAGE_DELTA_EVENT } from "@/shared/types/events.ts";
 import { malformedRequestUrlResponse, parseRequestUrl } from "./malformed-request-url.ts";
 import type { BrowserStreamRelay, BrowserStreamSocketData } from "./routes/browser-stream-ws.ts";
@@ -77,14 +79,14 @@ export function routeHostBrokerProxies(
   if (pathname.startsWith(OPENROUTER_LLM_PROXY_PREFIX)) {
     return handleOpenRouterLlmProxy(req, {
       ...llm,
-      getApiKey: () => process.env.OPENROUTER_API_KEY ?? "",
+      getApiKey: () => serverProviderKey("openrouter") ?? "",
       recordSandboxLlmUsage: deps.recordSandboxLlmUsage,
     });
   }
   if (pathname.startsWith(OPENROUTER_PROXY_PREFIX)) {
     return handleOpenRouterProxy(req, {
       ...llm,
-      getApiKey: () => process.env.OPENROUTER_API_KEY ?? "",
+      getApiKey: () => serverProviderKey("openrouter") ?? "",
       ...deps.openRouterMedia,
     });
   }
@@ -94,7 +96,7 @@ export function routeHostBrokerProxies(
   if (pathname.startsWith(OPENAI_PROXY_PREFIX)) {
     return handleOpenAIProxy(req, {
       ...llm,
-      getApiKey: () => process.env.OPENAI_API_KEY ?? "",
+      getApiKey: () => serverProviderKey("openai") ?? "",
       resolveOpenAiUpstream: deps.resolveOpenAiUpstream,
       recordSandboxLlmUsage: deps.recordSandboxLlmUsage,
     });
@@ -107,7 +109,7 @@ export function routeHostBrokerProxies(
     const bus = deps.chatEventBus;
     return handleAnthropicProxy(req, {
       ...llm,
-      getApiKey: () => process.env.ANTHROPIC_API_KEY ?? "",
+      getApiKey: () => serverProviderKey("anthropic") ?? "",
       recordSandboxLlmUsage: deps.recordSandboxLlmUsage,
       ...(deps.anthropicMaxRequestBytes > 0 ? { anthropicMaxRequestBytes: deps.anthropicMaxRequestBytes } : {}),
       onAnthropicMessageDelta: bus

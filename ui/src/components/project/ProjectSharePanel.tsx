@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui";
 import type { TaskNotificationFollowingController } from "@/hooks/use-task-notification-following";
+import { personLabel } from "@/lib/display-email";
 import { TaskNotificationFollowControl } from "./TaskNotificationFollowControl";
 
 type ShareMode = "chat" | "preview";
@@ -279,7 +280,7 @@ function ProjectAccessDetails({
 
         <div className="mt-3 flex max-h-64 flex-col gap-2 overflow-y-auto">
           {project.collaborators.map((person) => {
-            const label = person.name || person.email;
+            const label = personLabel(person, "Teammate");
             const isOwner = person.role === "owner";
             return (
               <div
@@ -345,7 +346,7 @@ function ProjectAccessDetails({
               className="max-h-[min(16rem,var(--radix-select-content-available-height))] w-72 max-w-(--radix-select-content-available-width)"
             >
               {addableMembers.map((member) => {
-                const label = member.name || member.email;
+                const label = personLabel(member, "Teammate");
                 return (
                   <SelectItem key={member.id} value={member.id} textValue={label}>
                     <span className="flex min-w-0 items-center gap-2">

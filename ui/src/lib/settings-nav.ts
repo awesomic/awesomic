@@ -5,10 +5,13 @@ import { BLACK_FRIDAY_APP_PATH } from "./black-friday";
 /** Sections of the settings hub. The hub layout and its mobile index read this one list. */
 
 export const SETTINGS_INDEX_PATH = "/settings";
+/** Settings → Models: personal AI plans, this server's AI keys and, for a setup-link owner, a sign-in email. */
+export const MODELS_SETTINGS_PATH = "/settings/models";
 
 export type SettingsSectionId =
   | "account"
   | "agent"
+  | "models"
   | "keychain"
   | "connected"
   | "team"
@@ -64,6 +67,7 @@ export function buildSettingsNav(input: {
       items: [
         { id: "account", label: "Account", path: "/settings/account" },
         { id: "agent", label: "Agent", path: "/settings/agent" },
+        { id: "models", label: "Models", path: MODELS_SETTINGS_PATH },
         { id: "keychain", label: "Keychain", path: "/settings/keychain" },
         { id: "connected", label: "Connected", path: "/settings/connected" },
       ],

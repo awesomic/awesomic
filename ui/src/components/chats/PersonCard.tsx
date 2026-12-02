@@ -1,6 +1,7 @@
 import { type PointerEvent, type ReactElement, type ReactNode, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { displayEmail } from "@/lib/display-email";
 import { createDm, getChatMembers } from "../../api/chats";
 import { useTeamRoster } from "../../hooks/use-teammates";
 import { useAuthStore } from "../../stores/auth-store";
@@ -129,7 +130,7 @@ function PersonCardBody({
 }): ReactElement {
   const navigate = useNavigate();
   const viewerId = useAuthStore((s) => s.user?.id ?? null);
-  const email = useTeamRoster().find((member) => member.id === person.id)?.email ?? null;
+  const email = displayEmail(useTeamRoster().find((member) => member.id === person.id)?.email);
   const [profile, setProfile] = useState<Profile>({ jobTitle: null, role: null });
   const [busy, setBusy] = useState(false);
   // Loaded when the card opens: the roster is the only place a job title and chat role live.

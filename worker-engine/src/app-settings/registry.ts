@@ -22,9 +22,20 @@ function emailSetting(defaultValue: string): SettingDefinition<string> {
   };
 }
 
+/** An address that may stay empty: empty means "use the paired fallback", resolved by the reader (`email/sender-settings.ts`). */
+function optionalEmailSetting(): SettingDefinition<string> {
+  const email = emailSetting("");
+  return {
+    default: "",
+    parse: (value) => (typeof value === "string" && value.trim() === "" ? { ok: true, value: "" } : email.parse(value)),
+  };
+}
+
 export const APP_SETTINGS = {
   "email.transactional_from": emailSetting(instanceDefaults.emailSenders.transactionalFrom),
   "email.transactional_reply_to": emailSetting(instanceDefaults.emailSenders.transactionalReplyTo),
+  "email.account_from": optionalEmailSetting(),
+  "email.account_reply_to": optionalEmailSetting(),
   "email.marketing_from": emailSetting(instanceDefaults.emailSenders.marketingFrom),
   "email.marketing_reply_to": emailSetting(instanceDefaults.emailSenders.marketingReplyTo),
 } as const satisfies Record<string, SettingDefinition<unknown>>;

@@ -147,6 +147,11 @@ describe("SESSION_ISSUING_PATHS", () => {
     );
     for (const path of SESSION_ISSUING_PATHS) expect(publicPosts.has(path)).toBe(true);
   });
+
+  test("guards the first-run routes that sign the owner in: the setup link and the `./awesomic open` code", () => {
+    expect(SESSION_ISSUING_PATHS.has("/auth/install")).toBe(true);
+    expect(SESSION_ISSUING_PATHS.has("/auth/signin-code")).toBe(true);
+  });
 });
 
 describe("sessionIssuingRequestVerdict (login CSRF)", () => {

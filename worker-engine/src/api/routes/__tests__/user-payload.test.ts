@@ -17,6 +17,7 @@ describe("buildUserPayload", () => {
     expect(buildUserPayload(ROW, TEAM)).toEqual({
       id: "u-1",
       email: "a@b.com",
+      email_placeholder: false,
       name: "Ada",
       role: "user",
       avatarUrl: "/api/users/u-1/avatar",
@@ -93,5 +94,11 @@ describe("buildUserPayload", () => {
     expect("teamPlanPerMember" in buildUserPayload(ROW, TEAM)).toBe(false);
     expect(buildUserPayload(ROW, { ...TEAM, planPerMember: true }).teamPlanPerMember).toBe(true);
     expect(buildUserPayload(ROW, { ...TEAM, planPerMember: false }).teamPlanPerMember).toBe(false);
+  });
+
+  test("flags the setup link's placeholder email so the app can hide it and offer credentials", () => {
+    const owner = { ...ROW, email: "owner@0b7c3a52-5d0e-4f0e-9c1a-0d6f8e2b4a11.invalid" };
+    expect(buildUserPayload(owner, TEAM).email_placeholder).toBe(true);
+    expect(buildUserPayload(ROW, TEAM).email_placeholder).toBe(false);
   });
 });

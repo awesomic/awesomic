@@ -64,6 +64,7 @@ import {
 import { DEFAULT_BILLING_MARGIN_PERCENT, loadConfigSafe } from "@/shared/config.ts";
 import { createLogger } from "@/shared/logger.ts";
 import { redactPathSecrets } from "@/shared/redact-url-secrets.ts";
+import { serverProviderKey } from "@/shared/server-provider-keys.ts";
 import { loadSupportMessengerIdentitySecret } from "@/support-messenger/messenger-identity.ts";
 import { createAppsComposition, createHostAppsRuntime } from "./apps-composition.ts";
 import {
@@ -158,6 +159,7 @@ import { createMarketingVisitorRouteEntries } from "./routes/marketing-visitor.t
 import { createMcpRoutes } from "./routes/mcp.ts";
 import { createMcpOAuthRoutes } from "./routes/mcp-oauth.ts";
 import { createMessagesRoutes } from "./routes/messages.ts";
+import { buildModelAccessRouteEntries } from "./routes/model-access.ts";
 import { createOgRouteHandler } from "./routes/og.ts";
 import { createOgDeps } from "./routes/og-deps.ts";
 import { createOnboardingHandlers } from "./routes/onboarding.ts";
@@ -248,6 +250,7 @@ export interface ServerDeps extends BillingComposition, ChatCoreDeps {
   projectEventBus?: import("@/events/project-event-bus.ts").ProjectEventBus;
   queueManager?: QueueManager;
   port: number;
+  /** Test override; production reads the OpenAI key per request through `serverProviderKey`. */
   openAiApiKey?: string;
   costAggregator?: import("@/monitoring/cost-aggregator.ts").CostAggregator;
   requireAuth?: boolean;
@@ -377,11 +380,11 @@ export function createServer(deps: ServerDeps): ServerInstance {
     initCors(deps.corsOrigins);
   }
 
-  // Embed config for the in-sandbox templates-RAG broker (resolved once from env).
-  // Null without OPENROUTER_API_KEY (optional on self-host): template search is off.
-  const templatesRagEmbedConfig = resolveOptionalEmbedConfig();
-  if (!templatesRagEmbedConfig) {
-    createLogger("templates-rag").warn("Template search is off: OPENROUTER_API_KEY is not set");
+  // Embed config for the in-sandbox templates-RAG broker, resolved per search so an
+  // OpenRouter key saved in Settings turns template search on without a restart.
+  // Null without an OpenRouter key (optional on self-host): template search is off.
+  if (!resolveOptionalEmbedConfig()) {
+    createLogger("templates-rag").warn("Template search is off until an OpenRouter key is configured");
   }
 
   // DB-backed `rt_` token verification for the brokers (persistent DO servers).
@@ -423,7 +426,7 @@ export function createServer(deps: ServerDeps): ServerInstance {
   const sandboxToolBrokerDeps: SandboxToolBrokerRouteDeps = {
     pool: deps.pool,
     rateLimiter: sandboxProxyRateLimiter,
-    templatesRagEmbedConfig,
+    templatesRagEmbedConfig: resolveOptionalEmbedConfig,
     verifyRuntimeToken: verifyRuntimeProxyToken,
     runtimeTokenStore,
     siteManagementWorkspaceProjector,
@@ -523,7 +526,7 @@ export function createServer(deps: ServerDeps): ServerInstance {
         withAuth(
           createAgentAudioTranscriptionHandler({
             pool: deps.pool,
-            getApiKey: () => deps.openAiApiKey ?? "",
+            getApiKey: () => deps.openAiApiKey ?? serverProviderKey("openai") ?? "",
             checkQuota: deps.billingService?.checkQuota,
             usageStore: deps.audioTranscriptionUsageStore,
             lock: createRedisIdempotencyLock(deps.redis),
@@ -1699,6 +1702,8 @@ export function createServer(deps: ServerDeps): ServerInstance {
   const wrappedGetAdmissionConfig = withErrorHandler(auth.handleAdmission);
   const wrappedRegister = withErrorHandler(auth.handleRegister);
   const wrappedInstall = withErrorHandler(auth.handleInstall);
+  const wrappedSigninCode = withErrorHandler(auth.handleSigninCode);
+  const wrappedSetCredentials = withErrorHandler(withAuth(auth.handleSetCredentials));
   const wrappedLogin = withErrorHandler(auth.handleLogin);
   const wrappedDevLoginAs = withErrorHandler(auth.handleDevLoginAs);
   const wrappedVerifyEmail = withErrorHandler(auth.handleVerifyEmail);
@@ -2246,6 +2251,8 @@ export function createServer(deps: ServerDeps): ServerInstance {
     wrappedRefreshLink,
     wrappedRegister,
     wrappedInstall,
+    wrappedSigninCode,
+    wrappedSetCredentials,
     wrappedGetAdmissionConfig,
     wrappedRegisterInvite,
     wrappedRestoreFile,
@@ -2303,6 +2310,7 @@ export function createServer(deps: ServerDeps): ServerInstance {
   const routeDispatcher = createRouteDispatcher({
     entries: [
       ...buildKeychainRouteEntries(deps.pool),
+      ...buildModelAccessRouteEntries(deps.pool),
       ...(deps.browser ? buildServerBrowserRouteEntries(deps.pool, deps.browser) : []),
       ...buildAdminProviderCreditSettingsRouteEntries(deps.pool),
       ...buildAdminSwitchRouteEntries({ pool: deps.pool, marketplaceConfig }),

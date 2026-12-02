@@ -8,6 +8,7 @@
 // the shape here so every path returns the same fields.
 
 import { parseStoredAgentModelToggles } from "@/agent/provider-auth/model-toggles.ts";
+import { isPlaceholderEmail } from "@/auth/placeholder-email.ts";
 import { parseStoredOnboarding } from "@/onboarding/onboarding-state.ts";
 import { ValidationError } from "@/shared/errors.ts";
 
@@ -121,6 +122,9 @@ export function buildUserPayload(
   const payload: Record<string, unknown> = {
     id: row.id,
     email: row.email,
+    // True while the email is the setup link's `owner@<instance-id>.invalid`: the app hides it and
+    // offers to set a real email and password (`POST /auth/me/credentials`).
+    email_placeholder: isPlaceholderEmail(row.email),
     name: row.name,
     role: row.role,
     avatarUrl: row.avatar_url,

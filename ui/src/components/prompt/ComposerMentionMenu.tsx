@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { displayEmail } from "@/lib/display-email";
 import { getAgentProviderLabel } from "../../lib/agent-models";
 import {
   type ComposerMentionSection,
@@ -302,7 +303,9 @@ export function ComposerMentionMenu({
               </ItemMedia>
               <ItemContent className={MENTION_TEXT_CLASS}>
                 <ItemTitle className="block max-w-48 shrink-0 truncate">{suggestion.name}</ItemTitle>
-                {suggestion.email ? <span className={MENTION_DETAIL_CLASS}>{suggestion.email}</span> : null}
+                {displayEmail(suggestion.email) ? (
+                  <span className={MENTION_DETAIL_CLASS}>{displayEmail(suggestion.email)}</span>
+                ) : null}
               </ItemContent>
             </Item>
           ) : (

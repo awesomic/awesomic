@@ -10,6 +10,7 @@ import {
 } from "@/runtime/runner-bootstrap.ts";
 import type { AuthContext } from "./middleware/auth.ts";
 import { pathMatchesRoutePattern, type RouteEntry } from "./route-registry.ts";
+import { CREDENTIALS_PATH, SIGNIN_CODE_PATH } from "./routes/auth-first-run.ts";
 import { ONBOARDING_ROUTE_PATH } from "./routes/onboarding.ts";
 import { SITE_ACCESS_HANDSHAKE_ROUTE_PATH } from "./routes/site-platform-access.ts";
 import { buildAgentConversationRouteEntries } from "./server-route-agent-conversation-entries.ts";
@@ -246,6 +247,8 @@ export function buildServerRouteEntries(
     wrappedRefreshLink,
     wrappedRegister,
     wrappedInstall,
+    wrappedSigninCode,
+    wrappedSetCredentials,
     wrappedRegisterInvite,
     wrappedGetAdmissionConfig,
     wrappedReorderGallery,
@@ -646,6 +649,13 @@ export function buildServerRouteEntries(
     },
     { id: "auth.register", method: "POST", path: "/auth/register", access: "public", handler: wrappedRegister },
     { id: "auth.install", method: "POST", path: "/auth/install", access: "public", handler: wrappedInstall },
+    {
+      id: "auth.signin-code",
+      method: "POST",
+      path: SIGNIN_CODE_PATH,
+      access: "public",
+      handler: wrappedSigninCode,
+    },
     { id: "auth.login", method: "POST", path: "/auth/login", access: "public", handler: wrappedLogin },
     // Local development only: registered only for a checkout that sets LOCAL_DEV_AUTH_SHORTCUTS=true.
     isLocalDevAuthShortcutsEnabled() && {
@@ -700,6 +710,13 @@ export function buildServerRouteEntries(
     { id: "auth.logout", method: "POST", path: "/auth/logout", access: "auth", handler: wrappedLogout },
     { id: "auth.me.get", method: "GET", path: "/auth/me", access: "auth", handler: wrappedGetMe },
     { id: "auth.me.patch", method: "PATCH", path: "/auth/me", access: "auth", handler: wrappedUpdateMe },
+    {
+      id: "auth.me.credentials",
+      method: "POST",
+      path: CREDENTIALS_PATH,
+      access: "auth",
+      handler: wrappedSetCredentials,
+    },
     ...buildSignInRouteEntries(scope),
     ...buildPersonalConnectionRouteEntries(scope),
     ...buildAwesomicRouteEntries(scope),

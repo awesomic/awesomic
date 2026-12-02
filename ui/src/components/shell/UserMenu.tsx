@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ADMIN_DEFAULT_PATH, ADMIN_SECTIONS } from "@/lib/admin-sections";
+import { displayEmail, personLabel } from "@/lib/display-email";
 import { useBillingVisible } from "@/lib/internal-admission";
 import { isNativeShell } from "@/lib/runtime-platform";
 import { canManageTeamSettings } from "@/lib/settings-nav";
@@ -87,7 +88,7 @@ export function UserMenuPanel({ onClose }: UserMenuPanelProps) {
     <div className="bg-card border rounded-lg shadow-sm rounded-lg p-2 min-w-[220px] animate-scale-in">
       <div className="px-2 py-1.5">
         <p className="text-sm font-medium text-foreground">{user.name}</p>
-        <p className="text-xs text-muted-foreground">{user.email}</p>
+        <p className="text-xs text-muted-foreground">{displayEmail(user.email)}</p>
         {user.teamName && <p className="text-xs text-muted-foreground mt-0.5">{user.teamName}</p>}
       </div>
       <div className="border-t border-white/10 my-1" />
@@ -211,7 +212,7 @@ export function UserMenu({ connectionStatus }: { connectionStatus?: string | und
 
   if (!user) return null;
 
-  const initials = user.name ? user.name.charAt(0).toUpperCase() : user.email.charAt(0).toUpperCase();
+  const initials = personLabel(user).charAt(0).toUpperCase();
   const showAvatarImg = !!user.avatarUrl && !avatarBroken;
 
   return (

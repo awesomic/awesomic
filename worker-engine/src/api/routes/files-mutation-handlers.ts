@@ -34,7 +34,8 @@ import { FileRestoreConflictError } from "@/project-files/file-restore-conflict.
 import { persistHeuristicForFile } from "@/project-files/folder-heuristic.ts";
 import { requireProjectItemNameFree, writeProjectItemName } from "@/project-files/project-item-name-taken.ts";
 import { queueUploadCleanupForFile } from "@/project-files/upload-chunks.ts";
-import { recordProjectActivity, refuseMarketplaceTalentDelete } from "@/projects/collaboration.ts";
+import { recordProjectActivity } from "@/projects/collaboration.ts";
+import { refuseExternalTalentDelete } from "@/projects/external-talent-access.ts";
 import { NotFoundError, ValidationError, WorkerError } from "@/shared/errors.ts";
 import { createLogger } from "@/shared/logger.ts";
 import type { StorageDriver } from "@/storage/driver.ts";
@@ -251,7 +252,7 @@ export function createFileMutationHandlers({
   }
 
   async function deleteFile(req: Request, ctx: ProjectAccessContext): Promise<Response> {
-    refuseMarketplaceTalentDelete(ctx);
+    refuseExternalTalentDelete(ctx);
     const fileId = fileIdFromUrl(req);
     await using filesWrite = await openFilesWrite(ctx.projectId);
     const drive = filesWrite.drive;

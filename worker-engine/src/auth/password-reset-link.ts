@@ -1,7 +1,8 @@
-import { buildPasswordResetUrl, escapeHtml } from "@/auth/auth-email.ts";
+import { appEmailLogoUrl, buildPasswordResetUrl } from "@/auth/auth-email.ts";
 import { generateToken } from "@/auth/helpers.ts";
 import { isLocalDevAuthShortcutsEnabled } from "@/auth/local-dev-auth-shortcuts.ts";
 import type { PgPool } from "@/db/pool.ts";
+import { buildFramedEmail, type EmailBody } from "@/email/email-layout.ts";
 import type { EmailSender } from "@/email/email-sender.ts";
 import { WorkerError } from "@/shared/errors.ts";
 import { createLogger } from "@/shared/logger.ts";
@@ -34,21 +35,16 @@ export class StudioPasswordLinkSentError extends WorkerError {
   }
 }
 
-export function buildPasswordResetEmail(resetUrl: string): { subject: string; html: string; text: string } {
-  const safeResetUrl = escapeHtml(resetUrl);
+export function buildPasswordResetEmail(resetUrl: string): EmailBody {
   return {
-    subject: "Reset your Awesomic password",
-    html: [
-      "<p>Use this link to reset your Awesomic password:</p>",
-      `<p><a href="${safeResetUrl}">Reset password</a></p>`,
-      "<p>This link expires in 1 hour. If you did not request a reset, you can ignore this email.</p>",
-    ].join(""),
-    text: [
-      "Use this link to reset your Awesomic password:",
-      resetUrl,
-      "",
-      "This link expires in 1 hour. If you did not request a reset, you can ignore this email.",
-    ].join("\n"),
+    ...buildFramedEmail({
+      subject: "Reset your Awesomic password",
+      logoUrl: appEmailLogoUrl(),
+      intro: ["Use this link to reset your Awesomic password:"],
+      button: { label: "Reset password", url: resetUrl },
+      outro: ["This link expires in 1 hour. If you did not request a reset, you can ignore this email."],
+    }),
+    sender: "account",
   };
 }
 

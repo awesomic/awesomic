@@ -9,6 +9,7 @@
 import { describe, expect, test } from "bun:test";
 import { CAPABILITY_ROWS } from "@/agent/model-capabilities/catalog.ts";
 import type { RuntimeKind, ToolCapability } from "@/agent/model-capabilities/types.ts";
+import { replaceStoredServerProviderKeys } from "@/shared/server-provider-keys.ts";
 import type { AgentProviderId } from "@/shared/types/events.ts";
 import { KNOWN_MCP_SERVERS } from "../capabilities/runtime-config.ts";
 import { SOMIC_SCHEDULE_MCP_SERVER } from "../capabilities/schedule-tool.ts";
@@ -51,6 +52,26 @@ describe("provider credentials", () => {
         const forwarded = agentProcessEnv({ [key]: "value" }, provider);
         expect(forwarded[key], `${provider} should forward ${key}`).toBe("value");
       }
+    }
+  });
+
+  test("a key saved in Settings counts for the provider it powers, and only that one", () => {
+    replaceStoredServerProviderKeys({ anthropic: "stored-anthropic-synthetic" });
+    try {
+      expect(providerAuthAvailable("claude", {})).toBe(true);
+      expect(providerAuthAvailable("codex", {})).toBe(false);
+      expect(providerAuthAvailable("opencode", {})).toBe(false);
+      replaceStoredServerProviderKeys({ openai: "stored-openai-synthetic" });
+      expect(providerAuthAvailable("codex", {})).toBe(true);
+      expect(providerAuthAvailable("claude", {})).toBe(false);
+      replaceStoredServerProviderKeys({ openrouter: "stored-openrouter-synthetic" });
+      expect(providerAuthAvailable("opencode", {})).toBe(true);
+      expect(providerAuthAvailable("cursor", {})).toBe(false);
+      // The other credential env vars keep counting exactly as before.
+      expect(providerAuthAvailable("claude", { CLAUDE_CODE_OAUTH_TOKEN: "oauth" })).toBe(true);
+      expect(providerAuthAvailable("codex", { CODEX_API_KEY: "codex" })).toBe(true);
+    } finally {
+      replaceStoredServerProviderKeys({});
     }
   });
 

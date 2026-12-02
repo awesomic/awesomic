@@ -1,23 +1,41 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { bindAppSettings } from "@/app-settings/app-settings.ts";
 import { instanceDefaults } from "@/shared/instance-defaults.ts";
+import type { EmailSenderRole } from "../email-layout.ts";
 import { createMailtrapEmailSender, getMailtrapBulkConfigFromEnv, getMailtrapConfigFromEnv } from "../email-sender.ts";
 
 afterEach(() => bindAppSettings(null));
 
 /** Captures what one send posts to Mailtrap. */
-async function sendOnce(config: ReturnType<typeof getMailtrapConfigFromEnv>) {
+async function sendOnce(config: ReturnType<typeof getMailtrapConfigFromEnv>, role?: EmailSenderRole) {
   if (!config) throw new Error("expected a Mailtrap config");
   const requests: Array<{ url: string; init: RequestInit }> = [];
   const sender = createMailtrapEmailSender(config, (async (url, init) => {
     requests.push({ url: String(url), init: init ?? {} });
     return new Response("{}", { status: 200 });
   }) as typeof fetch);
-  await sender.send({ to: "user@example.com", subject: "Hi", html: "<p>Hi</p>", text: "Hi" });
+  await sender.send({ to: "user@example.com", subject: "Hi", html: "<p>Hi</p>", text: "Hi", sender: role });
   return { url: requests[0]?.url, body: JSON.parse(String(requests[0]?.init.body)) };
 }
 
 describe("email sender", () => {
+  test("skips a placeholder recipient without calling Mailtrap or throwing", async () => {
+    const config = getMailtrapConfigFromEnv({ MAILTRAP_API_KEY: "token" } as NodeJS.ProcessEnv);
+    if (!config) throw new Error("expected a Mailtrap config");
+    let calls = 0;
+    const sender = createMailtrapEmailSender(config, (async () => {
+      calls += 1;
+      return new Response("{}", { status: 200 });
+    }) as unknown as typeof fetch);
+    await sender.send({
+      to: "owner@0b7c3a52-5d0e-4f0e-9c1a-0d6f8e2b4a11.invalid",
+      subject: "Hi",
+      html: "<p>Hi</p>",
+      text: "Hi",
+    });
+    expect(calls).toBe(0);
+  });
+
   test("configures Mailtrap from the API key alone", () => {
     expect(getMailtrapConfigFromEnv({} as NodeJS.ProcessEnv)).toBeNull();
     expect(getMailtrapBulkConfigFromEnv({} as NodeJS.ProcessEnv)).toBeNull();
@@ -53,6 +71,39 @@ describe("email sender", () => {
     expect(marketing.url).toBe("https://bulk.api.mailtrap.io/api/send");
     expect(marketing.body.from.email).toBe("hi@news.example.com");
     expect(marketing.body.reply_to).toEqual({ email: "hi@example.com" });
+  });
+
+  test("account mail uses the account pair, each empty field falling back to the transactional one", async () => {
+    const row = (key: string, value: string) => ({ key, value, updated_by: null, updated_at: new Date() });
+    const config = getMailtrapConfigFromEnv({ MAILTRAP_API_KEY: "token" } as NodeJS.ProcessEnv);
+    const bind = (rows: ReturnType<typeof row>[]) => bindAppSettings({ query: (async () => ({ rows })) as never });
+    const transactional = [
+      row("email.transactional_from", "team@app.example.com"),
+      row("email.transactional_reply_to", "team@example.com"),
+    ];
+
+    bind(transactional);
+    const unset = await sendOnce(config, "account");
+    expect(unset.body.from.email).toBe("team@app.example.com");
+    expect(unset.body.reply_to).toEqual({ email: "team@example.com" });
+
+    bind([...transactional, row("email.account_from", "team@mail.example.com")]);
+    const fromOnly = await sendOnce(config, "account");
+    expect(fromOnly.body.from.email).toBe("team@mail.example.com");
+    expect(fromOnly.body.reply_to).toEqual({ email: "team@example.com" });
+
+    bind([
+      ...transactional,
+      row("email.account_from", "team@mail.example.com"),
+      row("email.account_reply_to", "help@example.io"),
+    ]);
+    const account = await sendOnce(config, "account");
+    expect(account.body.from.email).toBe("team@mail.example.com");
+    expect(account.body.reply_to).toEqual({ email: "help@example.io" });
+    expect(account.body.sender).toBeUndefined();
+    const other = await sendOnce(config);
+    expect(other.body.from.email).toBe("team@app.example.com");
+    expect(other.body.reply_to).toEqual({ email: "team@example.com" });
   });
 
   test("with no settings row, or no bound pool, sends use the registry default addresses", async () => {

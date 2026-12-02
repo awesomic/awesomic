@@ -459,7 +459,7 @@ describe("createFileContentHandlers", () => {
       projectRole: "owner",
       projectVisibility: "private",
       projectDefaultAccess: "view",
-      marketplaceTalentOnly: false,
+      externalTalent: null,
     };
 
     const response = await handlers.textSave(

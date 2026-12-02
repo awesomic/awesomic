@@ -70,6 +70,9 @@ services:
       PPTX_SIDECAR_URL: http://pptx-sidecar:8000
       # Daily logs/worker-<date>.jsonl files on the host (docs/self-hosting.md § Logs).
       LOG_DIR: /app/logs
+      # This stack runs exactly one worker, so a personal Claude/ChatGPT plan may run on it
+      # (the attestation host-mode personal turns require). Only this file sets it.
+      PROVIDER_SUBSCRIPTION_HOST_SINGLE_WORKER_ATTESTED: "true"
     volumes:
       # A Linux-native named volume: chat confinement needs real numeric owners and Landlock.
       - worker_artifacts:/app/worker-engine/artifacts

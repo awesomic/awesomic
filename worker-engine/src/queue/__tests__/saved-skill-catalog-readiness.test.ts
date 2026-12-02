@@ -1,6 +1,11 @@
 import { describe, expect, test } from "bun:test";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { publishTestChatContext } from "../../agent/__tests__/chat-context-fixture.ts";
 import { createTurnTimingMarks } from "../../agent/turn-timing.ts";
 import { AgentFilesystemConfinementUnavailableError } from "../../runtime/agent-filesystem-policy.ts";
+import type { SandboxHandle } from "../../sandbox/backend.ts";
 import { WorkspaceBridgeContextIncompleteError } from "../../sandbox/bridge-diagnosis.ts";
 import type { CapabilitiesSeedResult } from "../../sandbox/capabilities-seed.ts";
 import type { WorkspaceBridgeResult } from "../../sandbox/file-bridge.ts";
@@ -207,6 +212,51 @@ describe("admitInitialSavedSkillSandbox", () => {
     expect(admitted.seeded.staticCapabilitiesComplete).toBe(true);
     expect(admitted.seeded.count).toBe(0);
     expect(admitted.savedSkillCatalogStatus).toBeUndefined();
+  });
+
+  test("a push that cannot remove a provider login store from the sandbox fails admission", async () => {
+    const artifacts = await mkdtemp(join(tmpdir(), "admission-login-store-"));
+    const workspaceDir = join(artifacts, "projects", "10000000-0000-4000-8000-000000000001");
+    await mkdir(workspaceDir, { recursive: true });
+    const chatContextRoot = await publishTestChatContext(workspaceDir, "chat-a");
+    const commands: string[][] = [];
+    const sandbox = {
+      name: "admission-login-store",
+      workspaceRoot: "/vercel/sandbox",
+      runtimeSessionId: "admission-session",
+      isPersistent: false,
+      readFile: async () => null,
+      writeFile: async () => {},
+      removeFile: async () => {},
+      exists: async () => false,
+      mkdir: async () => {},
+      runCommand: async (_cmd: string, args: string[]) => {
+        commands.push(args);
+        return { exitCode: args.includes("provider-credential-store-cleanup") ? 1 : 0, stdout: "", stderr: "" };
+      },
+    } as unknown as SandboxHandle;
+    let contextIncomplete: unknown = null;
+
+    try {
+      // The real workspace push (no injected `pushWorkspace`), so admission sees
+      // exactly what the bridge throws when the sandbox cleanup fails.
+      const promise = admitInitialSavedSkillSandbox({
+        ...admissionInput(),
+        sandbox,
+        workspaceDir,
+        chatContextRoot,
+        seedDependencies: {},
+        onWorkspaceContextIncomplete: async (error: unknown) => {
+          contextIncomplete = error;
+        },
+      });
+
+      await expect(promise).rejects.toBeInstanceOf(WorkspaceBridgeContextIncompleteError);
+      expect(contextIncomplete).toBeInstanceOf(WorkspaceBridgeContextIncompleteError);
+      expect(commands.some((args) => args.includes("provider-credential-store-cleanup"))).toBe(true);
+    } finally {
+      await rm(dirname(dirname(workspaceDir)), { recursive: true, force: true });
+    }
   });
 
   test("preserves workspace rejection priority after capability cleanup also fails", async () => {

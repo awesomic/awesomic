@@ -50,7 +50,8 @@ import type { SchedulingStore } from "@/scheduling/scheduling-service.ts";
 export interface SandboxToolBrokerRouteDeps {
   pool: PgPool;
   rateLimiter: ProxyRateLimiter | undefined;
-  templatesRagEmbedConfig: EmbedResolvedConfig | null;
+  /** Read per search: null while the server has no OpenRouter key. */
+  templatesRagEmbedConfig: () => EmbedResolvedConfig | null;
   /** DB-backed `rt_` verification; undefined when the runtime-server feature is off. */
   verifyRuntimeToken:
     | ((input: {
@@ -87,7 +88,7 @@ export function routeSandboxToolBroker(
   // Templates MCP runs its RAG search on the host (DB + embedding key stay host-side).
   if (pathname.startsWith(TEMPLATES_RAG_PROXY_PREFIX)) {
     return handleTemplatesRagProxy(req, {
-      search: (params) => searchTemplatesRag({ pool: deps.pool, embedConfig: deps.templatesRagEmbedConfig }, params),
+      search: (params) => searchTemplatesRag({ pool: deps.pool, embedConfig: deps.templatesRagEmbedConfig() }, params),
       rateLimiter: deps.rateLimiter,
       verifyRuntimeToken: deps.verifyRuntimeToken,
     });

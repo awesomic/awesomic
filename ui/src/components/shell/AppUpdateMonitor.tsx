@@ -10,6 +10,7 @@ import {
   shouldSuppressReloadAttempt,
 } from "@/lib/app-update";
 import { STORAGE_KEYS } from "@/lib/storage-keys";
+import { APP_UPDATE_TOAST_CLASS, AppUpdateToast } from "./app-update-toast";
 
 const UPDATE_TOAST_ID = "studio-app-update";
 const UPDATE_CHECK_INTERVAL_MS = 5 * 60_000;
@@ -55,22 +56,20 @@ export function AppUpdateMonitor({ currentBuildId }: { currentBuildId: string })
     };
 
     const showUpdateNotice = (buildId: string) => {
-      toast("Awesomic update ready", {
+      const reload = () => {
+        toast.dismiss(UPDATE_TOAST_ID);
+        if (window.confirm("Reload Awesomic now? Unsaved work on this screen may be lost.")) {
+          navigateToBuild(buildId, true);
+        } else {
+          window.setTimeout(() => {
+            if (!disposed) showUpdateNotice(buildId);
+          }, 500);
+        }
+      };
+      toast.custom(() => <AppUpdateToast onReload={reload} onDismiss={() => toast.dismiss(UPDATE_TOAST_ID)} />, {
         id: UPDATE_TOAST_ID,
         duration: Number.POSITIVE_INFINITY,
-        description: "Reload to use the latest Awesomic. Unsaved work on this screen may be lost.",
-        action: {
-          label: "Reload now",
-          onClick: () => {
-            if (window.confirm("Reload Awesomic now? Unsaved work on this screen may be lost.")) {
-              navigateToBuild(buildId, true);
-            } else {
-              window.setTimeout(() => {
-                if (!disposed) showUpdateNotice(buildId);
-              }, 500);
-            }
-          },
-        },
+        className: APP_UPDATE_TOAST_CLASS,
       });
     };
 

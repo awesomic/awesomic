@@ -21,6 +21,7 @@ import {
 } from "@/components/ui";
 import { normalizeConnectReturnTo } from "@/lib/connect-return-to";
 import { HOSTING_COPY } from "@/lib/credits-name";
+import { accountLabel } from "@/lib/display-email";
 import { useAuthStore } from "@/stores/auth-store";
 
 type PageError = "expired" | "invalid" | "transient" | "unauthorized" | null;
@@ -281,7 +282,7 @@ export function OAuthAuthorizePage() {
           </ul>
 
           <p className="mt-6 text-sm text-muted-foreground">
-            Signed in as <span className="font-medium text-foreground">{user.email}</span> · Not you?{" "}
+            Signed in as <span className="font-medium text-foreground">{accountLabel(user)}</span> · Not you?{" "}
             <Button type="button" variant="link" className="h-auto p-0" disabled={submitting} onClick={switchAccount}>
               Switch account
             </Button>

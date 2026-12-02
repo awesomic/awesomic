@@ -53,10 +53,14 @@ export async function resolveTurnProviderRouting(
   // run: the worker settles it as a pre-turn refusal, whose terminal lifecycle
   // carries `risk_ack_required` and the provider, so the chat shows the
   // provider-auth card instead of a generic failure.
-  // A reused personal selection (a redelivered turn) can lack it too.
+  // A reused personal selection (a redelivered turn) can lack it too. The
+  // refusal names the account it is about, so the card can tell its owner which.
   const providerAuthRefusal =
     selection?.selection_reason === "risk_ack_required" || auth?.riskAckRequired === true
-      ? new ProviderSubscriptionTurnError(ProviderSubscriptionErrorCode.RiskAckRequired)
+      ? new ProviderSubscriptionTurnError(
+          ProviderSubscriptionErrorCode.RiskAckRequired,
+          auth?.riskAckAccountId ? { accountId: auth.riskAckAccountId } : {},
+        )
       : null;
   const actorUserId = snapshot?.actorUserId ?? selection?.actor_user_id_snapshot ?? taskOwnerId;
   // Cache a promise, not an optimistic read flag: concurrent callers share the

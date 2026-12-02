@@ -282,18 +282,27 @@ export interface TaskConversationDisplayOptions {
    * reader's strict lifecycle schema would reject the page.
    */
   includeProviderAuthFailure?: boolean;
+  /**
+   * Also send `account_id` on that failure (a terms refusal names the owner's
+   * account); asked for separately, since a reader on the first opt-in parses
+   * the failure object strictly.
+   */
+  includeProviderAuthAccount?: boolean;
 }
 
 /**
  * What the chat's provider-auth card needs from a failed turn's lifecycle row,
  * the same fields the live session stream already carries for it: the closed
  * error code, the provider, the funding source when the turn had one, and the
- * root message the card's owner check and retry key on. Never an account label.
+ * root message the card's owner check and retry key on. On a terms refusal, and
+ * only for a reader that asks, the opaque id of the account it is about: only
+ * its owner can resolve it to a label. Never an account label.
  */
 interface ProviderAuthFailureFields {
   error_code: ProviderSubscriptionErrorCode;
   provider: ProviderSubscriptionProvider;
   auth_source?: ProviderAuthSource;
+  account_id?: string;
   session_id: string;
   parent_id: string;
 }
@@ -301,10 +310,12 @@ interface ProviderAuthFailureFields {
 function providerAuthFailureFields(
   content: Record<string, unknown>,
   row: TaskConversationRow,
+  includeAccount: boolean,
 ): ProviderAuthFailureFields | null {
   const code = content.error_code;
   const provider = content.provider;
   const authSource = content.auth_source;
+  const accountId = content.account_id;
   if (
     content.status !== "error" ||
     typeof code !== "string" ||
@@ -321,6 +332,9 @@ function providerAuthFailureFields(
     provider: provider as ProviderSubscriptionProvider,
     ...(typeof authSource === "string" && (PROVIDER_AUTH_SOURCES as readonly string[]).includes(authSource)
       ? { auth_source: authSource as ProviderAuthSource }
+      : {}),
+    ...(includeAccount && code === "risk_ack_required" && typeof accountId === "string" && isValidUUID(accountId)
+      ? { account_id: accountId }
       : {}),
     session_id: row.sessionId,
     parent_id: row.parentId,
@@ -429,7 +443,9 @@ export function serializeTaskConversationRow(
         Number.isFinite(Date.parse(trialStop.ends_at))
           ? new Date(trialStop.ends_at).toISOString()
           : null;
-      const providerAuthFailure = options.includeProviderAuthFailure ? providerAuthFailureFields(content, row) : null;
+      const providerAuthFailure = options.includeProviderAuthFailure
+        ? providerAuthFailureFields(content, row, options.includeProviderAuthAccount === true)
+        : null;
       return {
         ...base,
         type: "lifecycle",

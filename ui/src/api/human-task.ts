@@ -88,6 +88,8 @@ const HumanTimelineItemSchema = v.variant("kind", [
     summary: v.string(),
     isExtra: v.boolean(),
     feedbackUrl: v.nullable(v.string()),
+    // This company's vote on the update; absent from a Marketplace older than the vote.
+    feedback: v.optional(v.nullable(v.picklist(["like", "dislike"]))),
   }),
   v.object({
     ...TimelineBase,
@@ -146,6 +148,8 @@ const HumanTaskSummarySchema = v.object({
   // fixture-only proof renderable; the real client must require both fields.
   archive: v.optional(v.boolean(), false),
   descriptionHtml: v.optional(v.string(), ""),
+  // The task's deadline as `YYYY-MM-DD`; absent from a Marketplace older than the edit.
+  deadline: v.optional(v.nullable(v.string()), null),
   talent: v.nullable(TalentSchema),
   unreadCount: v.number(),
   lastActivityAt: v.string(),
@@ -172,6 +176,19 @@ const TalentPanelSchema = v.object({
   state: v.picklist(["matched", "matching", "none", "plan_blocked"]),
   links: v.object({ task: v.string() }),
 });
+/** The question kinds the Marketplace asks; the worker parses the type once and drops any other. */
+export const HUMAN_QUESTION_TYPES = ["match_satisfaction", "day_off"] as const;
+const PendingQuestionSchema = v.object({
+  /** `match_satisfaction:12`: the id the answer route takes. */
+  id: v.string(),
+  type: v.picklist(HUMAN_QUESTION_TYPES),
+  text: v.string(),
+  talent: v.nullable(
+    v.object({ id: v.string(), name: v.string(), avatarUrl: v.nullable(v.string()), roleTitle: v.string() }),
+  ),
+  choices: v.array(v.object({ value: v.string(), label: v.string() })),
+  createdAt: v.string(),
+});
 const HumanTaskDetailSchema = v.object({
   /** Who reads (#4681): the client's team, or the task's primary talent reading as the talent. */
   viewerRole: v.optional(v.picklist(["client", "talent"]), "client"),
@@ -191,6 +208,8 @@ const HumanTaskDetailSchema = v.object({
       }),
     ),
   ),
+  // The Marketplace's open questions to the client; absent from a Marketplace older than the questions.
+  pendingQuestions: v.optional(v.array(PendingQuestionSchema)),
   pinned: v.optional(
     v.array(
       v.object({
@@ -467,6 +486,7 @@ export type HumanBriefFormInput = {
 };
 export type HumanTaskSummary = v.InferOutput<typeof HumanTaskSummarySchema>;
 export type HumanTaskDetail = v.InferOutput<typeof HumanTaskDetailSchema>;
+export type HumanPendingQuestion = v.InferOutput<typeof PendingQuestionSchema>;
 export type TalentPanel = v.InferOutput<typeof TalentPanelSchema>;
 export type TaskFile = v.InferOutput<typeof TaskFileSchema>;
 type FileUrlResult = v.InferOutput<typeof FileUrlSchema>;
@@ -501,7 +521,7 @@ const HUMAN_FILE_MESSAGE_BASE_TIMEOUT_MS = 120_000;
  */
 export const sendHumanMessage = (
   taskId: string,
-  input: { text: string; replyToId?: string | null; files?: readonly File[] },
+  input: { text: string; replyToId?: string | null; files?: readonly File[]; mentions?: readonly string[] },
   idempotencyKey: string,
   /** The files' upload, as bytes sent of bytes total; a message without files has none to report. */
   onUploadProgress?: (loaded: number, total: number) => void,
@@ -510,13 +530,25 @@ export const sendHumanMessage = (
   if (files.length === 0) {
     return request<HumanTimelineItem>(taskPath(taskId, "human-message"), {
       method: "POST",
-      body: { text: input.text, replyToId: input.replyToId },
+      body: {
+        text: input.text,
+        replyToId: input.replyToId,
+        // Only when someone is named, so a plain message is the body it always was.
+        ...(input.mentions?.length ? { mentions: input.mentions } : {}),
+      },
       headers: { "Idempotency-Key": idempotencyKey },
       schema: HumanTimelineItemSchema,
     });
   }
   const form = new FormData();
-  form.set("payload", JSON.stringify({ text: input.text, reply_to_id: input.replyToId ?? null }));
+  form.set(
+    "payload",
+    JSON.stringify({
+      text: input.text,
+      reply_to_id: input.replyToId ?? null,
+      ...(input.mentions?.length ? { mentions: input.mentions } : {}),
+    }),
+  );
   for (const file of files) form.append("files", file, file.name);
   const bytes = files.reduce((total, file) => total + file.size, 0);
   return request<HumanTimelineItem>(taskPath(taskId, "human-message"), {
@@ -529,6 +561,32 @@ export const sendHumanMessage = (
     ...(onUploadProgress ? { onUploadProgress } : {}),
   });
 };
+const QuestionAnswerSchema = v.object({
+  id: v.string(),
+  type: v.picklist(HUMAN_QUESTION_TYPES),
+  answer: v.string(),
+  pendingQuestions: v.array(PendingQuestionSchema),
+});
+/** Answers one of the task's open Marketplace questions as the client; a refusal is a 422 with the sentence. */
+export const answerHumanQuestion = (taskId: string, questionId: string, answer: string) =>
+  request<v.InferOutput<typeof QuestionAnswerSchema>>(
+    taskPath(taskId, `human-question/${encodeURIComponent(questionId)}/answer`),
+    // Not retried: the Marketplace refuses a repeat by state, and a second try would read as that refusal.
+    { method: "POST", body: { answer }, retry: false, schema: QuestionAnswerSchema },
+  );
+/** A client's answer to a talent update: "Looks good" is a like, "Request changes" a dislike. */
+export type HumanUpdateFeedbackValue = "like" | "dislike";
+const UpdateFeedbackAnswerSchema = v.object({
+  updateId: v.string(),
+  value: v.picklist(["like", "dislike"]),
+  changed: v.boolean(),
+});
+/** Records the vote as the signed-in client; voting again changes it. Answers what was stored. */
+export const sendHumanUpdateFeedback = (taskId: string, updateId: string, value: HumanUpdateFeedbackValue) =>
+  request<v.InferOutput<typeof UpdateFeedbackAnswerSchema>>(
+    taskPath(taskId, `human-update-feedback/${encodeURIComponent(updateId)}`),
+    { method: "POST", body: { value }, retry: false, schema: UpdateFeedbackAnswerSchema },
+  );
 /** Replaces the text of the viewer's own last message (#5219); answers the message as it now reads. */
 export const editHumanMessage = (taskId: string, messageId: string, text: string) =>
   request<HumanTimelineItem>(taskPath(taskId, `human-message/${encodeURIComponent(messageId)}`), {
@@ -536,6 +594,25 @@ export const editHumanMessage = (taskId: string, messageId: string, text: string
     body: { text },
     schema: HumanTimelineItemSchema,
   });
+/** Deletes the viewer's own plain message; answers the item as it now reads (a `deleted` one). */
+export const deleteHumanMessage = (taskId: string, messageId: string) =>
+  request<HumanTimelineItem>(taskPath(taskId, `human-message/${encodeURIComponent(messageId)}`), {
+    method: "DELETE",
+    retry: false,
+    schema: HumanTimelineItemSchema,
+  });
+const PinResultSchema = v.object({
+  messageId: v.string(),
+  pinned: v.boolean(),
+  changed: v.boolean(),
+  pinnedMessages: HumanTaskDetailSchema.entries.pinned,
+});
+/** Pins or unpins a message for everyone on the task; answers the pins as they now stand. */
+export const setHumanMessagePinned = (taskId: string, messageId: string, pinned: boolean) =>
+  request<v.InferOutput<typeof PinResultSchema>>(
+    taskPath(taskId, `human-message/${encodeURIComponent(messageId)}/pin`),
+    { method: pinned ? "PUT" : "DELETE", retry: false, schema: PinResultSchema },
+  );
 export const updateHumanStatus = (taskId: string, statusId: MarketplaceWritableStatusId) =>
   request<HumanTaskSummary>(taskPath(taskId, "human-status"), {
     method: "PUT",

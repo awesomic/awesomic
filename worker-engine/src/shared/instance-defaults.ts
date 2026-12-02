@@ -46,6 +46,12 @@ export interface InstanceDefaults {
   /** How the managed Codex route's proxy is named in the errors the sandbox proxy answers with. */
   readonly managedCodexProxyName: string;
   /**
+   * Whether people may connect their own Claude / ChatGPT plan when the operator sets no
+   * `PROVIDER_SUBSCRIPTION_ACCOUNTS_ENABLED` / `CLAUDE_SUBSCRIPTION_AUTH_ENABLED` /
+   * `CODEX_SUBSCRIPTION_AUTH_ENABLED` ("true"/"false" in env always wins).
+   */
+  readonly providerSubscriptionsDefault: boolean;
+  /**
    * The email senders' defaults: what each `app_settings` `email.*` key reads until a row is saved.
    */
   readonly emailSenders: {
@@ -77,6 +83,7 @@ export const instanceDefaults: InstanceDefaults = {
   githubPrAttribution: "",
   githubAppName: "the GitHub App this Studio is configured with",
   managedCodexProxyName: "the model proxy",
+  providerSubscriptionsDefault: true,
   // Placeholders: the operator's Mailtrap refuses them until real senders are saved (docs/self-hosting.md).
   emailSenders: {
     transactionalFrom: "noreply@example.com",

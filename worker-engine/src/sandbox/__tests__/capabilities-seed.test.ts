@@ -1,12 +1,15 @@
 import { describe, expect, test } from "bun:test";
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { publishTestChatContext } from "../../agent/__tests__/chat-context-fixture.ts";
 import { resolveChatContextRoot } from "../../agent/chat-context.ts";
 import { WORKSPACE_PROVIDER_CAPABILITY_ROOTS } from "../../agent/workspace-platform-files.ts";
 import type { DetachedCommand, SandboxHandle } from "../backend.ts";
 import {
+  LIST_SANDBOX_CAPABILITY_FILES_SCRIPT,
   MAX_CAPABILITY_SEED_FILES,
   PROVIDER_CAPABILITY_TREES,
   PROVIDER_SKILL_COMMAND_PREFIX,
@@ -43,6 +46,17 @@ function makeSeedSandbox(): SandboxHandle & { fs: Map<string, Buffer>; readonly 
     },
     async mkdir() {},
     async runCommand(cmd, args, options) {
+      if (cmd === "sh" && args[0] === "-c" && args[2] === "studio-capability-list") {
+        // The listing a real sandbox prints: `<sha256>  <root-relative path>` per file.
+        const destination = args[3] ?? "";
+        const records = [...fs.entries()].flatMap(([path, content]) => {
+          if (!path.startsWith(`${destination}/`)) return [];
+          const rel = path.slice(destination.length + 1);
+          if (!args.slice(6).some((root) => rel === root || rel.startsWith(`${root}/`))) return [];
+          return [`${createHash("sha256").update(content).digest("hex")}  ${rel}\0`];
+        });
+        return { exitCode: 0, stdout: records.join(""), stderr: "" };
+      }
       if (
         cmd === "sh" &&
         args[0] === "-c" &&
@@ -498,11 +512,13 @@ describe("seedSandboxCapabilities", () => {
   test("missing provider tree records the exact empty-set digest after cleanup", async () => {
     const ws = await mkdtemp(join(tmpdir(), "cap-seed-empty-"));
     const sb = makeSeedSandbox();
+    sb.fs.set(join(ws, ".opencode/skills/stale/SKILL.md"), Buffer.from("left by an earlier turn"));
 
     const result = await seedSandboxCapabilities(sb, ws, "opencode");
 
     expect(result.seeded).toBe(false);
     expect(result.count).toBe(0);
+    expect(sb.fs.has(join(ws, ".opencode/skills/stale/SKILL.md"))).toBe(false);
     expect(sb.writes).toBe(1);
     expect(sb.fs.get(join(ws, SANDBOX_CAPABILITIES_DIGEST_FILE))?.toString()).toStartWith(
       `${SANDBOX_CAPABILITIES_DIGEST_VERSION}:opencode:`,
@@ -567,6 +583,121 @@ describe("seedSandboxCapabilities", () => {
       codex: "./.codex/skills/",
       opencode: "./.opencode/skills/",
       cursor: "./.codex/skills/",
+    });
+  });
+});
+
+describe("seedSandboxCapabilities on a sandbox that already holds the trees", () => {
+  test("an unchanged sandbox costs one listing: no cleanup, no write", async () => {
+    const ws = await makeHostWorkspace();
+    const sb = makeSeedSandbox();
+    await seedSandboxCapabilities(sb, ws, "codex");
+    const writesAfterFirst = sb.writes;
+    const commands: string[] = [];
+    const listing = sb.runCommand.bind(sb);
+    sb.runCommand = async (cmd, args, options) => {
+      commands.push(String(args[2]));
+      return listing(cmd, args, options);
+    };
+
+    const second = await seedSandboxCapabilities(sb, ws, "codex");
+
+    expect(second).toMatchObject({ seeded: false, count: 0, skipped: {}, staticCapabilitiesComplete: true });
+    expect(sb.writes).toBe(writesAfterFirst);
+    expect(commands).toEqual(["studio-capability-list"]);
+    await rm(ws, { recursive: true, force: true });
+  });
+
+  test("a capability file the agent changed in the sandbox takes the full seed and is restored", async () => {
+    const ws = await makeHostWorkspace();
+    const sb = makeSeedSandbox();
+    await seedSandboxCapabilities(sb, ws, "codex");
+    const seeded = join(ws, ".codex/agents/researcher.md");
+    sb.fs.set(seeded, Buffer.from("tampered by the agent"));
+
+    const second = await seedSandboxCapabilities(sb, ws, "codex");
+
+    expect(second.count).toBeGreaterThan(0);
+    expect(sb.fs.get(seeded)?.toString()).toBe("codex agent");
+    await rm(ws, { recursive: true, force: true });
+  });
+
+  test("the real listing script lets a second seed of a real tree skip, and a changed byte does not", async () => {
+    const ws = await makeHostWorkspace();
+    const sandboxRoot = await mkdtemp(join(tmpdir(), "cap-seed-real-sandbox-"));
+    const sb = makeSeedSandbox();
+    // A sandbox whose files and commands are real: the listing runs in `sh`.
+    sb.writeFile = async (path, content) => {
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, content);
+    };
+    sb.readFile = async (path) => readFile(path).catch(() => null);
+    sb.runCommand = async (cmd, args, options) => {
+      const child = Bun.spawnSync([cmd, ...args], { cwd: options?.cwd && existsSync(options.cwd) ? options.cwd : "/" });
+      return { exitCode: child.exitCode ?? 1, stdout: child.stdout.toString(), stderr: child.stderr.toString() };
+    };
+
+    try {
+      const first = await seedSandboxCapabilities(sb, ws, "codex", null, sandboxRoot);
+      const second = await seedSandboxCapabilities(sb, ws, "codex", null, sandboxRoot);
+      await writeFile(join(sandboxRoot, ".codex/skills/remotion-video/SKILL.md"), "changed in the sandbox");
+      const third = await seedSandboxCapabilities(sb, ws, "codex", null, sandboxRoot);
+
+      expect(first.count).toBe(2);
+      expect(second.count).toBe(0);
+      expect(third.count).toBe(2);
+      expect(await readFile(join(sandboxRoot, ".codex/skills/remotion-video/SKILL.md"), "utf8")).toContain(
+        "render-video.ts doctor",
+      );
+    } finally {
+      await rm(ws, { recursive: true, force: true });
+      await rm(sandboxRoot, { recursive: true, force: true });
+    }
+  });
+
+  describe("LIST_SANDBOX_CAPABILITY_FILES_SCRIPT bounds (real shell)", () => {
+    const list = (root: string, maxEntries: number, maxBytes: number) => {
+      const child = Bun.spawnSync([
+        "sh",
+        "-c",
+        LIST_SANDBOX_CAPABILITY_FILES_SCRIPT,
+        "studio-capability-list",
+        root,
+        String(maxEntries),
+        String(maxBytes),
+        ".codex/skills",
+        ".claude/skills",
+      ]);
+      return { exitCode: child.exitCode, records: child.stdout.toString().split("\0").filter(Boolean) };
+    };
+
+    test("more entries than the cap print one mismatch record and hash nothing", async () => {
+      const root = await mkdtemp(join(tmpdir(), "cap-list-entries-"));
+      try {
+        for (let i = 0; i < 6; i++) {
+          await mkdir(join(root, ".codex/skills/s"), { recursive: true });
+          await writeFile(join(root, `.codex/skills/s/f${i}.md`), "x");
+        }
+        expect(list(root, 3, 1024)).toEqual({ exitCode: 0, records: ["x  entry-limit"] });
+        expect(list(root, 100, 1024).records).toHaveLength(6);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
+    });
+
+    test("a file over the byte cap is listed as a mismatch, never hashed", async () => {
+      const root = await mkdtemp(join(tmpdir(), "cap-list-bytes-"));
+      try {
+        await mkdir(join(root, ".claude/skills/big"), { recursive: true });
+        await writeFile(join(root, ".claude/skills/big/blob.bin"), Buffer.alloc(2048));
+        await writeFile(join(root, ".claude/skills/big/SKILL.md"), "small");
+        const { exitCode, records } = list(root, 100, 1024);
+        expect(exitCode).toBe(0);
+        expect(records).toContain("x  .claude/skills/big/blob.bin");
+        expect(records.some((record) => /^[a-f0-9]{64} {2}\.claude\/skills\/big\/SKILL\.md$/.test(record))).toBe(true);
+      } finally {
+        await rm(root, { recursive: true, force: true });
+      }
     });
   });
 });

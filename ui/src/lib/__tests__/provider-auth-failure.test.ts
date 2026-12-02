@@ -4,6 +4,7 @@ import {
   hasUnansweredProviderLimit,
   PROVIDER_LIMIT_SETTINGS_HREF,
   providerAuthFailureCopy,
+  providerAuthFailureEnvelopeFromHistory,
   providerAuthRetryIdempotencyKey,
 } from "../provider-auth-failure";
 
@@ -57,6 +58,46 @@ describe("provider auth failure copy", () => {
     });
   });
 
+  // 2026-11-30: the owner had a proxy and a subscription, and the card did not say
+  // which one needed the terms. The owner's own label names it; nobody else sees it.
+  test("names the owner's account on the terms card, and only for its owner", () => {
+    expect(providerAuthFailureCopy("risk_ack_required", "claude", true, undefined, "Work proxy")?.title).toBe(
+      "Your Work proxy needs updated terms",
+    );
+    expect(providerAuthFailureCopy("risk_ack_required", "claude", false, undefined, "Work proxy")?.title).toBe(
+      "A personal Claude account needs updated terms",
+    );
+    expect(providerAuthFailureCopy("risk_ack_required", "claude", true, undefined, null)?.title).toBe(
+      "Your Claude account needs updated terms",
+    );
+    // Only the terms card names an account.
+    expect(providerAuthFailureCopy("auth_expired", "claude", true, undefined, "Work proxy")?.title).toBe(
+      "Your Claude account needs to reconnect",
+    );
+  });
+
+  test("the history row keeps the refused account's id for the card", () => {
+    const envelope = providerAuthFailureEnvelopeFromHistory({
+      id: "refused-lifecycle",
+      epochIndex: 1,
+      seq: 3,
+      createdAt: "2026-11-30T21:59:00.000Z",
+      type: "lifecycle",
+      status: "error",
+      providerAuthFailure: {
+        errorCode: "risk_ack_required",
+        provider: "claude",
+        accountId: "81000000-0000-4000-8000-000000000008",
+        sessionId: "session-1",
+        parentId: "message-1",
+      },
+    });
+    expect(envelope?.content).toMatchObject({
+      errorCode: "risk_ack_required",
+      accountId: "81000000-0000-4000-8000-000000000008",
+    });
+  });
+
   // Regression: a Claude account whose organization turned Claude Code off showed
   // only the CLI's "Use an Anthropic API key instead", which a Studio user cannot act on.
   test("tells the reader what to do when an account's organization blocks Claude Code", () => {
@@ -69,7 +110,7 @@ describe("provider auth failure copy", () => {
       ),
       canTryAgain: false,
       canRetryWithStudio: true,
-      settingsHref: "/settings/agent#ai-accounts",
+      settingsHref: "/settings/models#ai-accounts",
     });
     expect(collaborator).toEqual({
       title: "A personal Claude account's organization blocks Claude Code",
@@ -78,7 +119,7 @@ describe("provider auth failure copy", () => {
       ),
       canTryAgain: false,
       canRetryWithStudio: true,
-      settingsHref: "/settings/agent#ai-accounts",
+      settingsHref: "/settings/models#ai-accounts",
     });
   });
 
@@ -115,7 +156,7 @@ describe("provider auth failure copy", () => {
     expect(providerAuthFailureCopy("provider_limit", "claude", false)).toEqual(claudeCopy);
     expect(providerAuthFailureCopy("provider_limit", "codex", true)).toEqual(codexCopy);
     expect(providerAuthFailureCopy("provider_limit", "codex", false)).toEqual(codexCopy);
-    expect(PROVIDER_LIMIT_SETTINGS_HREF).toBe("/settings/agent#ai-accounts");
+    expect(PROVIDER_LIMIT_SETTINGS_HREF).toBe("/settings/models#ai-accounts");
   });
 
   test("a provider limit is unanswered only while it is the chat's latest outcome", () => {

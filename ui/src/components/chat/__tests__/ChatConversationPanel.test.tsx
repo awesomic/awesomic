@@ -179,6 +179,7 @@ describe("ChatConversationPanel provider-auth refusal from history", () => {
             provider_auth_failure: {
               error_code: "risk_ack_required",
               provider: "claude",
+              account_id: "81000000-0000-4000-8000-000000000008",
               session_id: "session-cursor",
               parent_id: "active-user",
             },
@@ -211,7 +212,13 @@ describe("ChatConversationPanel provider-auth refusal from history", () => {
         seq: 3,
         role: "system",
         messageType: "lifecycle",
-        content: { type: "lifecycle", status: "error", errorCode: "risk_ack_required", provider: "claude" },
+        content: {
+          type: "lifecycle",
+          status: "error",
+          errorCode: "risk_ack_required",
+          provider: "claude",
+          accountId: "81000000-0000-4000-8000-000000000008",
+        },
         parentId: "active-user",
         subagentId: null,
         createdAt: "2026-07-27T12:00:01.500Z",
@@ -246,9 +253,9 @@ describe("ChatConversationPanel provider-auth refusal from history", () => {
   function expectOneTermsCard(container: HTMLElement): void {
     const text = container.textContent ?? "";
     expect(text.match(/needs updated terms/g)).toHaveLength(1);
-    expect(text.match(/Manage in Agent Settings/g)).toHaveLength(1);
-    expect(container.querySelector('a[href="/settings/agent#ai-accounts"]')?.textContent).toBe(
-      "Manage in Agent Settings",
+    expect(text.match(/Manage in Models settings/g)).toHaveLength(1);
+    expect(container.querySelector('a[href="/settings/models#ai-accounts"]')?.textContent).toBe(
+      "Manage in Models settings",
     );
     expect(text).not.toContain("The agent turn failed");
     expect(text).not.toContain("Review and accept the latest account terms.");
@@ -272,7 +279,13 @@ describe("ChatConversationPanel provider-auth refusal from history", () => {
     const lifecycle = merged.items.find((item) => item.id === "refused-lifecycle");
     expect(lifecycle).toMatchObject({
       type: "lifecycle",
-      providerAuthFailure: { errorCode: "risk_ack_required", provider: "claude", parentId: "active-user" },
+      providerAuthFailure: {
+        errorCode: "risk_ack_required",
+        provider: "claude",
+        // The replayed row keeps the refused account, so the owner's card still names it.
+        accountId: "81000000-0000-4000-8000-000000000008",
+        parentId: "active-user",
+      },
     });
     expectOneTermsCard(renderRefusal(merged, refusedEnvelopes()));
   });

@@ -1,5 +1,5 @@
 import type { PgPool } from "@/db/pool.ts";
-import { marketplaceTalentChatOtherAuthorSql } from "@/projects/collaboration.ts";
+import { externalTalentChatOtherAuthorSql } from "@/projects/external-talent-access.ts";
 import { viewerScopeSql } from "@/projects/viewer-scope.ts";
 import { decryptTeamSecret, isTeamSecretCryptoConfigured } from "@/secrets/team-secrets.ts";
 import { createLogger } from "@/shared/logger.ts";
@@ -51,7 +51,7 @@ export async function resolveAgentToolCredential(
     "COALESCE($2::uuid, (SELECT withheld_task.created_by FROM tasks withheld_task WHERE withheld_task.id = $4::uuid))";
   const teamCredentialWithheld = `(
     ${viewerScopeSql("$1::uuid", teamCredentialPerson)} = 'own'
-    OR ${marketplaceTalentChatOtherAuthorSql("$4::uuid", teamCredentialPerson)}
+    OR ${externalTalentChatOtherAuthorSql("$4::uuid", teamCredentialPerson)}
     OR EXISTS (
       SELECT 1 FROM projects withheld_project
        WHERE withheld_project.id = $3::uuid

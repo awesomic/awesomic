@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { replaceStoredServerProviderKeys, withStoredServerProviderKeys } from "@/shared/server-provider-keys.ts";
 import { agentProcessEnv, agentProcessEnvForAuth } from "../agent-env.ts";
+import { opencodeProcessEnv } from "../opencode/adapter.ts";
 
 describe("agentProcessEnv", () => {
   test("does not forward database, master secret, or unrelated provider keys to Codex", () => {
@@ -236,5 +238,74 @@ describe("agentProcessEnvForAuth — custom_proxy", () => {
       const env = agentProcessEnvForAuth(poisoned, provider, auth);
       expect(env).toEqual({ PATH: "/usr/bin" });
     }
+  });
+});
+
+describe("a key saved in Settings reaches a child only where the env key would", () => {
+  const STORED = {
+    anthropic: "stored-anthropic-synthetic",
+    openai: "stored-openai-synthetic",
+    openrouter: "stored-openrouter-synthetic",
+  } as const;
+  const sourceWithStored = (env: Record<string, string> = { PATH: "/bin" }) => {
+    replaceStoredServerProviderKeys(STORED);
+    try {
+      return withStoredServerProviderKeys(env);
+    } finally {
+      replaceStoredServerProviderKeys({});
+    }
+  };
+
+  test("Claude gets only the Anthropic key, Codex only the OpenAI key, OpenCode none", () => {
+    const source = sourceWithStored();
+    const claude = agentProcessEnv(source, "claude");
+    expect(claude.ANTHROPIC_API_KEY).toBe(STORED.anthropic);
+    expect(claude.OPENAI_API_KEY).toBeUndefined();
+    expect(claude.OPENROUTER_API_KEY).toBeUndefined();
+    const codex = agentProcessEnv(source, "codex");
+    expect(codex.OPENAI_API_KEY).toBe(STORED.openai);
+    expect(codex.ANTHROPIC_API_KEY).toBeUndefined();
+    expect(codex.OPENROUTER_API_KEY).toBeUndefined();
+    const opencode = opencodeProcessEnv(source);
+    expect(opencode.OPENROUTER_API_KEY).toBeUndefined();
+    expect(opencode.ANTHROPIC_API_KEY).toBeUndefined();
+    expect(opencode.OPENAI_API_KEY).toBeUndefined();
+    const cursor = agentProcessEnv(source, "cursor");
+    expect(Object.values(cursor)).not.toContain(STORED.anthropic);
+    expect(Object.values(cursor)).not.toContain(STORED.openai);
+    expect(Object.values(cursor)).not.toContain(STORED.openrouter);
+  });
+
+  test("an env key still wins over the stored one", () => {
+    const claude = agentProcessEnv(sourceWithStored({ ANTHROPIC_API_KEY: "env-anthropic" }), "claude");
+    expect(claude.ANTHROPIC_API_KEY).toBe("env-anthropic");
+  });
+
+  test("custom-proxy and personal-plan turns scrub the stored key like the env key", () => {
+    const source = sourceWithStored();
+    const proxy = { baseUrl: "https://proxy.example.com", token: "proxy-token", redactionValues: [] };
+    expect(
+      agentProcessEnvForAuth(source, "claude", { source: "custom_proxy", provider: "claude", ...proxy })
+        .ANTHROPIC_API_KEY,
+    ).toBeUndefined();
+    expect(
+      agentProcessEnvForAuth(source, "codex", { source: "custom_proxy", provider: "codex", ...proxy }).OPENAI_API_KEY,
+    ).toBeUndefined();
+    expect(
+      agentProcessEnvForAuth(source, "claude", {
+        source: "user_subscription",
+        provider: "claude",
+        providerEnv: { CLAUDE_CODE_OAUTH_TOKEN: "oauth-synthetic" },
+        redactionValues: [],
+      }).ANTHROPIC_API_KEY,
+    ).toBeUndefined();
+    expect(
+      agentProcessEnvForAuth(source, "codex", {
+        source: "user_subscription",
+        provider: "codex",
+        providerEnv: { CODEX_HOME: "/tmp/codex-personal" },
+        redactionValues: [],
+      }).OPENAI_API_KEY,
+    ).toBeUndefined();
   });
 });

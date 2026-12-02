@@ -407,8 +407,8 @@ describe("AgentSettingsPage completion sound setting", () => {
     expect(container.textContent).toContain("Completion sound");
     expect(container.textContent).toContain("Play a soft chime when the agent finishes a turn");
     expect(findSoundSwitch(container).getAttribute("aria-checked")).toBe("true");
-    // Account management and model availability stay in the main settings flow.
-    expect(container.querySelector('[data-testid="provider-subscriptions-section"]')).not.toBeNull();
+    // Model availability stays here; personal AI accounts moved to Settings → Models.
+    expect(container.querySelector('[data-testid="provider-subscriptions-section"]')).toBeNull();
     expect(container.querySelector('[data-testid="model-availability-section"]')).not.toBeNull();
   });
 

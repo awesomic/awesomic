@@ -17,6 +17,7 @@
 
 import Anthropic from "@anthropic-ai/sdk";
 import { recordStudioProviderSpend } from "@/monitoring/studio-provider-spend.ts";
+import { serverProviderKey } from "@/shared/server-provider-keys.ts";
 import {
   buildCompactionSummaryPrompt,
   type CompactTranscriptEntry,
@@ -74,7 +75,7 @@ export async function summarizeTranscript(
   const transcript = typeof input === "string" ? input : buildTranscriptText(input);
   if (!transcript) return null;
   const client: AnthropicLike =
-    opts.client ?? new Anthropic({ apiKey: opts.apiKey ?? process.env.ANTHROPIC_API_KEY ?? "" });
+    opts.client ?? new Anthropic({ apiKey: opts.apiKey ?? serverProviderKey("anthropic") ?? "" });
 
   const continuity = opts.continuityProjection?.trim().slice(0, CONTINUITY_PROJECTION_CHAR_CAP);
   const userContent = continuity

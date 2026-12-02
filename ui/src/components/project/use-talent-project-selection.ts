@@ -5,6 +5,30 @@ import { useHumanMatchEnabled } from "@/lib/human-match";
 import { isNativeShell } from "@/lib/runtime-platform";
 
 /**
+ * Whether Human is offered at all: the one rule behind the composer's Agent/Human switch. The store apps (iOS and
+ * Android, both behind the native shell handshake) sell nothing, like every other billing gate on `isNativeShell()`,
+ * so they offer the Marketplace Talent only to a team that already has it set up: a linked project and this account's
+ * own seat. In the browser and desktop app, a team without it sees the "talent plan" guidance.
+ * A task handed to a teammate is free and never leaves Studio, so that gate does not apply to it: Human mode stays
+ * open on every platform whenever the team has someone else on it.
+ */
+export function talentOffered({
+  hasTeammates,
+  humanMatchEnabled,
+  nativeShell,
+  hasLinkedProject,
+  canSendTalentTasks,
+}: {
+  hasTeammates: boolean;
+  humanMatchEnabled: boolean;
+  nativeShell: boolean;
+  hasLinkedProject: boolean;
+  canSendTalentTasks: boolean;
+}): boolean {
+  return hasTeammates || (humanMatchEnabled && (!nativeShell || (hasLinkedProject && canSendTalentTasks)));
+}
+
+/**
  * Who does the task, and which project a talent task can be sent from. Talent is offered whenever the team has it
  * on; in the iOS and Android apps, only once the team has it set up. A talent task reaches a talent through the Marketplace
  * project linked to its Studio project, so picking the vetted expert (`moveToLinkedProject`) moves an unlinked
@@ -59,14 +83,13 @@ export function useTalentProjectSelection({
     [editableProjects],
   );
   const linkedProject = linkedProjects.find((project) => project.kind === "inbox") ?? linkedProjects[0] ?? null;
-  // The store apps (iOS and Android, both behind the native shell handshake) sell nothing, like every other billing
-  // gate on `isNativeShell()`, so they offer the Marketplace Talent only to a team that already has it set up: a
-  // linked project and this account's own seat. In the browser and desktop app, a team without it sees the "talent
-  // plan" guidance.
-  // A task handed to a teammate is free and never leaves Studio, so that gate does not apply to it: Human mode stays
-  // open on every platform whenever the team has someone else on it.
-  const talentAvailable =
-    hasTeammates || (humanMatchEnabled && (!isNativeShell() || (linkedProject !== null && canSendTalentTasks)));
+  const talentAvailable = talentOffered({
+    hasTeammates,
+    humanMatchEnabled,
+    nativeShell: isNativeShell(),
+    hasLinkedProject: linkedProject !== null,
+    canSendTalentTasks,
+  });
   // Attachments pin an unlinked project while a linked one exists, so the switch stays on Agent until they are
   // removed or the project changes. With no linked project anywhere, Talent stays open and shows the guidance.
   const talentSwitchLocked =

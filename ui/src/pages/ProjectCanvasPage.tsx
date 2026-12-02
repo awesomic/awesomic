@@ -32,6 +32,7 @@ import { MobileProjectChatsList } from "@/components/project/projects-mobile/Mob
 import { MobileRenameChatSheet } from "@/components/project/recents-mobile/MobileRenameChatSheet";
 import { useMobileChatRowActions } from "@/components/project/recents-mobile/use-mobile-chat-row-actions";
 import { useMobileViewport } from "@/components/project/recents-mobile/use-mobile-viewport";
+import { ChatComposerStyleScope } from "@/components/prompt/chat-composer-style-scope";
 import {
   MOBILE_NAV_RESERVE_CLASS,
   mobileTabBarReserveClass,
@@ -624,11 +625,15 @@ function ProjectChatsTab({
           (`ChatComposerFooter`: pt-2 pb-2, with more desktop bottom breathing room),
           so both surfaces dock the composer and neither can scroll it away. The list keeps this page's
           gutters instead of the chat's, so composer and rows stay aligned. On
-          phones the composer positions itself fixed and the wrapper collapses. */}
+          phones the composer positions itself fixed and the wrapper collapses.
+          Past the phone it renders in Maia, like the Recents and chat composers; phones keep Mira.
+          `data-project-composer` gives its context button the chat composer's 36px pill (maia.css). */}
       {canCreateChat ? (
-        <div className="shrink-0 not-phone:px-10 not-phone:pt-2 not-phone:pb-2">
-          <FloatingNewChatComposer ariaLabel="Start a new chat" />
-        </div>
+        <ChatComposerStyleScope maia={!mobile}>
+          <div data-project-composer="" className="shrink-0 not-phone:px-10 not-phone:pt-2 not-phone:pb-2">
+            <FloatingNewChatComposer ariaLabel="Start a new chat" />
+          </div>
+        </ChatComposerStyleScope>
       ) : null}
     </div>
   );

@@ -133,8 +133,9 @@ export interface VideoGenerationWorkerHandle {
 export function startVideoGenerationWorker(args: {
   pool: PgPool;
   redis: Redis;
-  openrouterApiKey?: string;
-  anthropicApiKey?: string;
+  /** A function is read per use, so a key saved in Settings after boot applies to the next job. */
+  openrouterApiKey?: string | (() => string | undefined);
+  anthropicApiKey?: string | (() => string | undefined);
   imageGenModel: string;
   videoGenModel: string;
   concurrency?: number;
@@ -171,8 +172,12 @@ export function startVideoGenerationWorker(args: {
     reviewClient,
     frameSampler,
     ffmpegRunner,
-    openrouterApiKey: args.openrouterApiKey ?? "",
-    anthropicApiKey: args.anthropicApiKey ?? "",
+    get openrouterApiKey() {
+      return (typeof args.openrouterApiKey === "function" ? args.openrouterApiKey() : args.openrouterApiKey) ?? "";
+    },
+    get anthropicApiKey() {
+      return (typeof args.anthropicApiKey === "function" ? args.anthropicApiKey() : args.anthropicApiKey) ?? "";
+    },
     imageGenModel: args.imageGenModel,
     videoGenModel: args.videoGenModel,
     pollIntervalMs,

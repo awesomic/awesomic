@@ -4,7 +4,6 @@ import { ChatNotificationSettings } from "@/components/chat-notify/ChatNotificat
 import { ConnectAgentsSection } from "@/components/settings/ConnectAgentsSection";
 import { ImageModelOption } from "@/components/settings/ImageModelOption";
 import { ModelAvailabilitySection } from "@/components/settings/ModelAvailabilitySection";
-import { ProviderSubscriptionsSection } from "@/components/settings/ProviderSubscriptionsSection";
 import { SettingsBackButton } from "@/components/settings/SettingsBackButton";
 import { SettingsSectionHeading } from "@/components/settings/SettingsSectionHeading";
 import { VideoModelOption } from "@/components/settings/VideoModelOption";
@@ -380,8 +379,6 @@ export function AgentSettingsPage() {
               />
             </div>
           </section>
-
-          <ProviderSubscriptionsSection />
 
           <ModelAvailabilitySection />
 

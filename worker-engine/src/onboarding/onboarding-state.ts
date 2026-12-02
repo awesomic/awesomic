@@ -1,6 +1,6 @@
 import { ValidationError } from "@/shared/index.ts";
 
-export const ONBOARDING_FLAG_KEYS = ["welcome", "tasks_split_v1"] as const;
+export const ONBOARDING_FLAG_KEYS = ["welcome", "tasks_split_v1", "invite_team"] as const;
 export type OnboardingFlagKey = (typeof ONBOARDING_FLAG_KEYS)[number];
 
 export const ONBOARDING_FLAG_STATUSES = ["done", "skipped"] as const;

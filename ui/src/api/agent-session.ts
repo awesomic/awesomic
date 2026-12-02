@@ -253,6 +253,12 @@ const LifecyclePayloadSchema = v.object({
     }),
   ),
   errorCode: v.optional(v.picklist(PERSISTED_PROVIDER_SUBSCRIPTION_ERROR_CODES)),
+  /**
+   * On a terms refusal: the opaque id of the owner's account that needs the
+   * updated terms. Only the owner can resolve it to a label (their own account
+   * list). Declared so `v.object` does not strip it.
+   */
+  accountId: v.optional(v.string()),
   /** A free trial stopped this turn: today's allowance ran out. Declared so `v.object` does not strip it. */
   trialStop: v.optional(
     v.object({

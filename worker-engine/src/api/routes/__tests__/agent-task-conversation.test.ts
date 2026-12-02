@@ -184,6 +184,23 @@ describe("GET /agent/tasks/:taskId/conversation", () => {
       parent_id: parentId,
     });
     await expect(lifecycleOf("?include_provider_auth_failure=1")).rejects.toThrow();
+
+    // A terms refusal's account id: only for a reader that also asks for it, since a
+    // tab on the first opt-in alone parses the failure object strictly.
+    const accountId = randomUUID();
+    const refused = page.rows[0];
+    if (!refused) throw new Error("fixture row missing");
+    refused.content = { ...(refused.content as Record<string, unknown>), account_id: accountId };
+    expect((await lifecycleOf("?include_provider_auth_failure=true"))?.provider_auth_failure).not.toHaveProperty(
+      "account_id",
+    );
+    expect(
+      (await lifecycleOf("?include_provider_auth_failure=true&include_provider_auth_account=true"))
+        ?.provider_auth_failure,
+    ).toMatchObject({ account_id: accountId });
+    await expect(
+      lifecycleOf("?include_provider_auth_failure=true&include_provider_auth_account=yes"),
+    ).rejects.toThrow();
   });
 
   test("keeps the default response unchanged and exposes safe user authors only on exact opt-in", async () => {

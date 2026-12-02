@@ -26,7 +26,7 @@ export function ProviderErrorMessage({
         {notice.settingsHref ? (
           <div className="mt-3 flex flex-wrap gap-2">
             <Button asChild size="sm">
-              <Link to={notice.settingsHref}>Manage in Agent Settings</Link>
+              <Link to={notice.settingsHref}>Manage in Models settings</Link>
             </Button>
           </div>
         ) : null}

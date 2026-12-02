@@ -653,6 +653,19 @@ export function unlinkFileAt(rootFd: number, relativePath: string): boolean {
 }
 
 /**
+ * Unlinks one non-directory entry named exactly as its directory listed it,
+ * never parsed as a path (a name may hold a backslash). A link is removed as a
+ * name, its target untouched; an absent entry is already gone.
+ */
+export function unlinkEnumeratedChildAt(parentFd: number, childName: string): void {
+  const api = loadNativeDirectoryApi();
+  const child = nativeString(childName);
+  if (api.unlinkat(parentFd, ptr(child), 0) === 0) return;
+  const errno = currentErrno(api);
+  if (errno !== ENOENT) throw nativeDirectoryError("unlink enumerated child", errno);
+}
+
+/**
  * Preserves only authoritative executable bits on a descriptor-bound regular
  * single-link file. Read/write permissions stay owner-only and neither parent
  * nor leaf symlinks can redirect the chmod.

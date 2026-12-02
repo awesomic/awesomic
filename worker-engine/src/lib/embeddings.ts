@@ -15,6 +15,7 @@
  */
 
 import { z } from "zod/v4";
+import { serverProviderKey } from "@/shared/server-provider-keys.ts";
 
 const OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
 const DEFAULT_TIMEOUT_MS = 2000;
@@ -145,7 +146,7 @@ export async function embedText(text: string, config: EmbedResolvedConfig, opts:
  * Throws if any required env var is missing — fail-fast at boot.
  */
 export function resolveEmbedConfig(): EmbedResolvedConfig {
-  const apiKey = process.env.OPENROUTER_API_KEY;
+  const apiKey = serverProviderKey("openrouter");
   if (!apiKey) {
     throw new EmbeddingApiError("OPENROUTER_API_KEY is required for embedText");
   }
@@ -158,10 +159,10 @@ export function resolveEmbedConfig(): EmbedResolvedConfig {
 }
 
 /**
- * `resolveEmbedConfig()`, or null when OPENROUTER_API_KEY is unset or empty (a
- * self-host install without the optional key): embedding features turn off
+ * `resolveEmbedConfig()`, or null when the server has no OpenRouter key (env or
+ * saved in Settings; a self-host install without the optional key): embedding features turn off
  * instead of failing worker boot.
  */
 export function resolveOptionalEmbedConfig(): EmbedResolvedConfig | null {
-  return process.env.OPENROUTER_API_KEY ? resolveEmbedConfig() : null;
+  return serverProviderKey("openrouter") ? resolveEmbedConfig() : null;
 }

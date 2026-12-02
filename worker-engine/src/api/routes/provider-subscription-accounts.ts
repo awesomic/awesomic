@@ -12,7 +12,7 @@ import {
   isAgentProviderEnabledForUser,
   providerForAgentModel,
 } from "@/agent/provider-auth/model-toggles.ts";
-import { compareProviderAuthCandidates } from "@/agent/provider-auth/selection.ts";
+import { pickProviderAuthAccount } from "@/agent/provider-auth/selection.ts";
 import type { AuthContext } from "@/api/middleware/auth.ts";
 import { jsonResponse, readSensitiveJsonBody } from "@/api/utils.ts";
 import type { PgPool } from "@/db/pool.ts";
@@ -690,15 +690,16 @@ export function createProviderSubscriptionAccountHandlers(deps: ProviderSubscrip
         );
         // Same rule as turn selection: a managed Codex route takes precedence over personal accounts.
         const managedRoute = provider === "codex" && isManagedCodexRoute(codexRoute);
-        // The account the next turn runs on, in turn selection's own order. This
-        // read has no project, so it cannot know the turn's placement: it applies
-        // the floor every placement accepts, and a turn on a persistent runner
-        // that needs more refuses with the terms card (`requiredProviderRiskAckVersion`).
-        const account = managedRoute
-          ? undefined
-          : readyAccounts
-              .filter((candidate) => candidate.risk_ack_version >= PROVIDER_SUBSCRIPTION_MIN_RISK_ACK_VERSION)
-              .sort(compareProviderAuthCandidates)[0];
+        // The account the next turn is decided on, by turn selection's own pick:
+        // the first ready account in the person's order, on every placement. This
+        // read has no project, so it cannot know the placement: it applies the
+        // floor every placement accepts. On a persistent runner that needs more,
+        // the turn refuses with the terms card naming this same account
+        // (`requiredProviderRiskAckVersion`); it never runs on another one.
+        const pick = managedRoute
+          ? null
+          : pickProviderAuthAccount(readyAccounts, provider, PROVIDER_SUBSCRIPTION_MIN_RISK_ACK_VERSION);
+        const account = pick && !pick.riskAckRequired ? pick.account : undefined;
         const attentionCode = attentionAccounts
           .map((candidate) => candidate.last_error_code)
           .find(

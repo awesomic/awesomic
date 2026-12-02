@@ -58,9 +58,10 @@ export function startCrawlWorker(args: {
   /**
    * Anthropic API key for LLM-based DESIGN.md generation. When omitted,
    * the worker falls back to the template builder (`buildDesignMdFromCrawl`).
-   * Tests typically leave this unset to avoid real network calls.
+   * Tests typically leave this unset to avoid real network calls. A function is
+   * read per job, so a key saved in Settings after boot applies to the next crawl.
    */
-  anthropicApiKey?: string;
+  anthropicApiKey?: string | (() => string | undefined);
   /** Test seam: override the LLM-builder used by `rewriteDesignMd`. */
   buildLlmDesignMd?: typeof buildDesignMdFromCrawlLLM;
   /**
@@ -77,7 +78,8 @@ export function startCrawlWorker(args: {
   const concurrency = args.concurrency ?? DEFAULT_CONCURRENCY;
   const crawler = args.crawl ?? crawlUrl;
   const llmBuilder = args.buildLlmDesignMd ?? buildDesignMdFromCrawlLLM;
-  const llmApiKey = args.anthropicApiKey;
+  const llmApiKey = (): string | undefined =>
+    typeof args.anthropicApiKey === "function" ? args.anthropicApiKey() : args.anthropicApiKey;
   const writeDesignMd = args._writeDesignMd ?? writeProjectDesignMdFromCrawl;
   const driver = args.storage ?? getStorageDriver();
   const pollIntervalMs = args.pollIntervalMs ?? POLL_INTERVAL_MS;
@@ -100,7 +102,7 @@ export function startCrawlWorker(args: {
         await releaseClaim(args.pool, row.id);
         return;
       }
-      const job = handle(args.pool, args.redis, driver, crawler, llmBuilder, llmApiKey, writeDesignMd, row).finally(
+      const job = handle(args.pool, args.redis, driver, crawler, llmBuilder, llmApiKey(), writeDesignMd, row).finally(
         () => inflight.delete(job),
       );
       inflight.add(job);

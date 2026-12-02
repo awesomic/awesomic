@@ -10,6 +10,7 @@ import {
 } from "@/lib/teammate-roster";
 import { useAuthStore } from "@/stores/auth-store";
 import { registerAuthenticatedStateReset } from "@/stores/authenticated-state-registry";
+import { displayEmail } from "../lib/display-email";
 
 export type { Teammate } from "@/lib/teammate-roster";
 
@@ -125,7 +126,7 @@ export function toRosterPeople(
 ): TeamRosterPerson[] {
   return members.map((member) => ({
     id: member.id,
-    name: member.name?.trim() || member.email,
+    name: member.name?.trim() || displayEmail(member.email) || "Teammate",
     email: member.email,
     avatarUrl: member.avatarUrl,
   }));

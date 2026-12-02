@@ -12,6 +12,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { type AnthropicLike, buildHistoryForPrompt, type TitleHistoryMessage } from "@/agent/title-generator.ts";
 import { recordStudioProviderSpend } from "@/monitoring/studio-provider-spend.ts";
 import { loadConfigSafe } from "@/shared/config.ts";
+import { serverProviderKey } from "@/shared/server-provider-keys.ts";
 
 /** Final agent replies needed since the previous recap (or the chat start). */
 export const RECAP_MIN_REPLIES = 4;
@@ -113,7 +114,7 @@ export async function generateChatRecap(
   const messages = buildHistoryForPrompt(history);
   if (messages.length === 0) return null;
   const client: AnthropicLike =
-    opts.client ?? new Anthropic({ apiKey: opts.apiKey ?? process.env.ANTHROPIC_API_KEY ?? "" });
+    opts.client ?? new Anthropic({ apiKey: opts.apiKey ?? serverProviderKey("anthropic") ?? "" });
   const transcript = messages.map((m) => `${m.role.toUpperCase()}: ${m.text}`).join("\n\n");
   const model = loadConfigSafe().fastModel!;
   const response = await client.messages.create({

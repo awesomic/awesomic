@@ -757,6 +757,7 @@ export function projectLiveEnvelope(envelope: AgentEventEnvelope, epochIndex: nu
                 errorCode: content.errorCode,
                 provider: content.provider,
                 ...(content.authSource ? { authSource: content.authSource } : {}),
+                ...(content.accountId ? { accountId: content.accountId } : {}),
                 sessionId: envelope.sessionId,
                 parentId: envelope.parentId,
               },

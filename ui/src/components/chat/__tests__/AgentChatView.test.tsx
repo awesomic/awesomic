@@ -3428,7 +3428,7 @@ describe("AgentChatView provider auth transcript", () => {
       expect(container.querySelectorAll('[data-testid="provider-error-message"]')).toHaveLength(1);
       expect(container.textContent).toContain(row.label);
       expect(container.textContent).toContain("  429 quota exhausted\n  ");
-      expect(container.querySelector('a[href="/settings/agent#ai-accounts"]')).toBeNull();
+      expect(container.querySelector('a[href="/settings/models#ai-accounts"]')).toBeNull();
       expect(container.querySelector(".agent-activity-dots")).toBeNull();
       expect(container.textContent).not.toContain("GPT-6.1 Terra");
       expect(container.textContent).not.toContain("Getting started");
@@ -3479,7 +3479,7 @@ describe("AgentChatView provider auth transcript", () => {
     expect(
       Array.from(container.querySelectorAll("button")).some((button) => button.textContent?.startsWith("Retry with ")),
     ).toBe(false);
-    expect(container.querySelector('a[href="/settings/agent#ai-accounts"]')).toBeNull();
+    expect(container.querySelector('a[href="/settings/models#ai-accounts"]')).toBeNull();
   });
 
   // Provider-reported too, yet unlike a limit or an expired login the account is parked,
@@ -3524,8 +3524,8 @@ describe("AgentChatView provider auth transcript", () => {
     const buttons = Array.from(container.querySelectorAll("button")).map((button) => button.textContent);
     expect(buttons.some((text) => text?.startsWith("Retry with "))).toBe(true);
     expect(buttons).not.toContain("Try again");
-    expect(container.querySelector('a[href="/settings/agent#ai-accounts"]')?.textContent).toBe(
-      "Manage in Agent Settings",
+    expect(container.querySelector('a[href="/settings/models#ai-accounts"]')?.textContent).toBe(
+      "Manage in Models settings",
     );
   });
 
@@ -3557,8 +3557,8 @@ describe("AgentChatView provider auth transcript", () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
       "A personal Claude account needs updated terms",
     );
-    expect(container.querySelector('a[href="/settings/agent#ai-accounts"]')?.textContent).toBe(
-      "Manage in Agent Settings",
+    expect(container.querySelector('a[href="/settings/models#ai-accounts"]')?.textContent).toBe(
+      "Manage in Models settings",
     );
     const buttons = Array.from(container.querySelectorAll("button")).map((button) => button.textContent);
     expect(buttons).not.toContain("Try again");

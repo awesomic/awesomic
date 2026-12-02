@@ -223,6 +223,27 @@ describe("seedWorkspace", () => {
     expect(openCodeVideoSkill).not.toContain("./.codex/skills/");
   });
 
+  test("a re-seed with the same files leaves the chat's seed manifest byte-identical", async () => {
+    const cwdPath = join(root, "projects", randomUUID());
+    await mkdir(cwdPath, { recursive: true });
+    const chatContextRoot = await publishTestChatContext(cwdPath, "steady-chat");
+    const manifestPath = join(chatContextRoot, "workspace-seed.json");
+    const seed = (projectFilesTruncated: boolean) =>
+      seedWorkspace({ taskId: randomUUID(), cwdPath, chatContextRoot, projectFilesTruncated });
+
+    await seed(false);
+    const first = await Bun.file(manifestPath).text();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await seed(false);
+    // The chat context rides every workspace push; a new timestamp alone would resend it.
+    expect(await Bun.file(manifestPath).text()).toBe(first);
+
+    await seed(true);
+    const changed = await Bun.file(manifestPath).text();
+    expect(changed).not.toBe(first);
+    expect(JSON.parse(changed).seededAt).not.toBe(JSON.parse(first).seededAt);
+  });
+
   test("isolates capability and manual-skill trees under each chat context", async () => {
     const cwdPath = join(root, "projects", randomUUID());
     const firstContext = resolveChatContextRoot(cwdPath, "first-chat");

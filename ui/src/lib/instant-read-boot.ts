@@ -19,6 +19,11 @@ export function readInstantReadSubmissionState(state: unknown): string | null {
   return typeof sessionId === "string" && sessionId.length > 0 ? sessionId : null;
 }
 
+/** An Instant Read boot note: the one row the worker may persist below rows it already published. */
+export function isInstantReadNoteEnvelope(envelope: AgentEventEnvelope): boolean {
+  return envelope.content.type === "boot_note" && envelope.content.kind === "instant_read";
+}
+
 export function resolveInstantReadDeliveryOrigin(
   transportOrigin: InstantReadDeliveryOrigin,
   envelopeSessionId: string,

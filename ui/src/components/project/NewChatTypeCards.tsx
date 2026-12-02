@@ -39,6 +39,7 @@ import { AgentModelSelector } from "@/components/task-settings/AgentModelSelecto
 import { Button, useIsMobile } from "@/components/ui";
 import { cn } from "@/components/ui/cn";
 import { ScopedIcon } from "@/components/ui/scoped-icon";
+import { useConnectBeforeSend, useGatedSubmit } from "@/hooks/use-connect-before-send";
 import { useEditableProjects } from "@/hooks/use-editable-projects";
 import { usePendingImportPoll } from "@/hooks/use-pending-import-poll";
 import { useTabOwnedNavigate } from "@/hooks/use-tab-owned-navigate";
@@ -76,6 +77,8 @@ import { trialTaskModel, useTrialModelPolicy } from "../../lib/trial-model-polic
 import { secureUuid } from "../../utils/uuid";
 import { PlannerStartProgress } from "../brief-planner/PlannerStartProgress";
 import { ImageAnnotationDialog } from "../chat/ImageAnnotationDialog";
+import { ConnectModelSheet } from "../connect-model/ConnectModelSheet";
+import { useComposerKeyPaste } from "../connect-model/KeyPasteDialog";
 import { ComposerChipRow } from "../prompt/ComposerChipRow";
 import { ComposerMentionMenu } from "../prompt/ComposerMentionMenu";
 import { attachmentBlockedText, ComposerStatusLine } from "../prompt/ComposerStatusLine";
@@ -811,6 +814,27 @@ export function NewChatTypeCards({
     [addPromptAttachments],
   );
 
+  // Self-host first run: no model yet → the Connect model sheet before the first Send.
+  const connectGate = useConnectBeforeSend({
+    enabled: responsibility !== "human",
+    selectedModel: effectiveModel,
+    modelGroups: mobileModelGroups,
+    switchModel: (model) => {
+      setSelectedModel(model as AgentModelId);
+      persistModel(model as AgentModelId);
+    },
+    prompt,
+    projectId: selectedProjectId,
+  });
+  const keyPaste = useComposerKeyPaste({
+    fallback: composerPaste.onPasteText,
+    insertText: (text, selection) => {
+      const next = replacePromptDocumentRange(promptDocument, selection, text).document;
+      setPromptDocument(next);
+      persistDraft(next.text);
+    },
+  });
+
   const submitWithProject = useCallback(
     async (
       project: Project,
@@ -1119,11 +1143,15 @@ export function NewChatTypeCards({
         // signed in, so it is reported like any other failure.
         const sessionEnded = isSessionRejected(err) && !useAuthStore.getState().user;
         const talentRefused = talentMode.handleTalentSendError(err);
-        if (!sessionEnded && !talentRefused) {
-          // A teammate task starts no generation: its refusal is said as it is.
-          const teammateSend = responsibility === "human" && talentMode.teammateId !== null;
+        // A teammate task starts no generation: its refusal is said as it is.
+        const teammateSend = responsibility === "human" && talentMode.teammateId !== null;
+        const showError = () => {
           const message = newChatStartErrorMessage(err);
           toast.error(teammateSend ? message : `Couldn't start generation: ${message}`);
+        };
+        // No model can run it: the Connect model sheet instead of the toast (catch path).
+        if (!sessionEnded && !talentRefused && !connectGate.catchRefusal(err, [project, planner], showError)) {
+          showError();
         }
       } finally {
         setSubmitting(false);
@@ -1176,8 +1204,10 @@ export function NewChatTypeCards({
       talentPlanner.cancel,
       talentPlanner.catalog,
       packSend,
+      connectGate.catchRefusal,
     ],
   );
+  const sendWithProject = useGatedSubmit(connectGate, submitWithProject);
 
   const handleModelChange = useCallback(
     (next: AgentModelId) => {
@@ -1233,7 +1263,7 @@ export function NewChatTypeCards({
       return;
     }
     if (importBlocksSend()) return;
-    await submitWithProject(selectedProject);
+    await sendWithProject(selectedProject);
   }, [
     canSubmit,
     importBlocksSend,
@@ -1241,7 +1271,7 @@ export function NewChatTypeCards({
     selectedProject,
     signedOut,
     signedOutComposer,
-    submitWithProject,
+    sendWithProject,
     talentPlanner.available,
     talentPlanner.state,
     talentPlanner.start,
@@ -1249,9 +1279,9 @@ export function NewChatTypeCards({
   useEffect(() => {
     plannerSwitchOffRef.current = () => {
       // Today's flow, with today's pre-send guard.
-      if (selectedProject && !importBlocksSend()) void submitWithProject(selectedProject);
+      if (selectedProject && !importBlocksSend()) void sendWithProject(selectedProject);
     };
-  }, [importBlocksSend, selectedProject, submitWithProject]);
+  }, [importBlocksSend, selectedProject, sendWithProject]);
   const plannerState = talentPlanner.state;
   // Send opens the Planner as its own page (`?planner=1`); Back returns to this composer.
   const leavePlanner = useTalentPlannerRoute(plannerState !== null, talentPlanner.cancel);
@@ -1260,13 +1290,13 @@ export function NewChatTypeCards({
     (next: PlannerSendNext) => {
       if (!selectedProject || !plannerState?.typeId || importBlocksSend()) return;
       const type = plannerTypes.find((candidate) => candidate.id === plannerState.typeId) ?? null;
-      void submitWithProject(selectedProject, {
+      void sendWithProject(selectedProject, {
         taskTypeId: plannerState.typeId,
         description: plannerState.description,
         destination: (taskId) => plannerSendDestination(next, { taskId, type, trial: plannerTrial }),
       });
     },
-    [importBlocksSend, plannerState, plannerTrial, plannerTypes, selectedProject, submitWithProject],
+    [importBlocksSend, plannerState, plannerTrial, plannerTypes, selectedProject, sendWithProject],
   );
 
   const handleCreateProject = useCallback(
@@ -1282,7 +1312,7 @@ export function NewChatTypeCards({
         // Planner mode (#5162): the new project's first Talent message waits for the two questions too.
         if (body || promptDocument.atoms.length > 0 || exploreAttachments.length > 0) {
           if (talentPlanner.available && !talentPlanner.state && body) talentPlanner.start(body);
-          else await submitWithProject(project);
+          else await sendWithProject(project);
         }
       } catch (err) {
         toast.error(`Couldn't create project: ${err instanceof Error ? err.message : "unknown"}`);
@@ -1296,7 +1326,7 @@ export function NewChatTypeCards({
       prompt,
       promptDocument.atoms.length,
       setActiveProjectId,
-      submitWithProject,
+      sendWithProject,
       talentPlanner.available,
       talentPlanner.state,
       talentPlanner.start,
@@ -1379,7 +1409,7 @@ export function NewChatTypeCards({
           : {
               onPasteFiles: composerPaste.onPasteFiles,
               onDropFiles: addPromptAttachments,
-              onPasteText: composerPaste.onPasteText,
+              onPasteText: keyPaste.onPasteText,
               onDropText: composerPaste.onDropText,
             })}
         onKeyDown={handleKeyDown}
@@ -1529,7 +1559,6 @@ export function NewChatTypeCards({
         busy={promptAttachmentsUploading}
         disabled={submitting || noEditableProjects}
         expanded={!composerCollapsed}
-        look="ringed"
         onOpen={openAddSheet}
       />
     ),
@@ -1565,17 +1594,17 @@ export function NewChatTypeCards({
           onOpenChange={setSettingsCardOpen}
           disabled={submitting || creatingBusy}
           editorRef={editorRef}
-          projects={promptProjects}
-          selectedProject={selectedProject}
-          projectLockReason={
-            projectSelectionLocked
+          project={{
+            projects: promptProjects,
+            selected: selectedProject,
+            lockReason: projectSelectionLocked
               ? "Remove the attachments to change the project."
               : editableProjects.length === 0 && !noEditableProjects
                 ? "Loading projects…"
-                : null
-          }
-          createProjectDisabled={freeMember}
-          onProjectChange={handleProjectChange}
+                : null,
+            createDisabled: freeMember,
+            onChange: handleProjectChange,
+          }}
           model={effectiveModel}
           favoriteModel={favoriteModel}
           defaultImageModel={defaultImageModel}
@@ -1927,6 +1956,8 @@ export function NewChatTypeCards({
           onDropFiles={addPromptAttachments}
         />
       ) : null}
+      <ConnectModelSheet {...connectGate.sheet} />
+      {keyPaste.dialog}
     </>
   );
 }

@@ -76,6 +76,15 @@ case "$1" in
         *) break ;;
       esac
     done
+    # The real cosign image runs as uid 65532, so it reads /work only when others may.
+    if [ -n "$work" ]; then
+      for f in "$work" "$work/release.json" "$work/release.json.bundle" "$work/trust.key"; do
+        [ ! -e "$f" ] && continue
+        others="$(ls -ld "$f" | cut -c8-10)"
+        [ "\${others:0:1}" = r ] && { [ ! -d "$f" ] || [ "\${others:2:1}" = x ]; } ||
+          { echo "open $f: permission denied" >&2; exit 1; }
+      done
+    fi
     printf '%s\\n' "$1" >>"$FAKE_DIR/cosign-images.log"; shift
     args=(); for a in "$@"; do args+=("\${a//\\/work/$work}"); done
     exec cosign "\${args[@]}" ;;
@@ -96,8 +105,14 @@ case "$1" in
         v="$(running)"; grep -qx "$v" "$FAKE_DIR/bad-versions" 2>/dev/null && exit 22
         printf '{"status":"healthy","services":{},"version":"%s"}' "$v"; exit 0 ;;
       "logs --no-color --since "*" worker")
+        # The staging directory's mode while worker.log (which can carry the setup code) is written.
+        for d in "$root"/update/staging.*; do [ -d "$d" ] && ls -ld "$d" | cut -c1-10 >>"$FAKE_DIR/staging-modes"; done
         printf '{"level":"info","msg":"Worker Engine ready","event":"worker.started","version":"%s"}\\n' "$(running)"; exit 0 ;;
       "exec -T worker sh -c cat "*) printf '%s' "\${FAKE_CODE:-}"; exit 0 ;;
+      "exec -T worker bun run scripts/create-admin.ts --signin-code")
+        [ -n "\${FAKE_SIGNIN_CODE:-}" ] && printf 'AWESOMIC_SIGNIN_CODE=%s\\n' "$FAKE_SIGNIN_CODE"
+        [ -z "\${FAKE_SIGNIN_CODE:-}" ] && echo "No owner account yet: open the setup link instead" >&2
+        exit "\${FAKE_CREATE_EXIT:-0}" ;;
       "exec -T worker bun run scripts/create-admin.ts "*) cat >"$FAKE_DIR/stdin"; exit "\${FAKE_CREATE_EXIT:-0}" ;;
     esac ;;
 esac

@@ -17,6 +17,7 @@ describe("settings nav", () => {
     expect(paths({ user: { role: "user", teamRole: "member" }, nativeShell: false, talentLinked: false })).toEqual([
       "/settings/account",
       "/settings/agent",
+      "/settings/models",
       "/settings/keychain",
       "/settings/connected",
       "/settings/billing",
@@ -118,6 +119,7 @@ describe("settings panel nav", () => {
     expect(keys({ ...owner, referralsVisible: true })).toEqual([
       "account",
       "agent",
+      "models",
       "keychain",
       "connected",
       ...TEAM_SETTINGS_TABS.map((tab) => `team:${tab.id}`),
@@ -132,6 +134,7 @@ describe("settings panel nav", () => {
     expect(keys({ ...member, referralsVisible: false })).toEqual([
       "account",
       "agent",
+      "models",
       "keychain",
       "connected",
       "usage",

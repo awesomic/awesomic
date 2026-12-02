@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { AgentEventEnvelope } from "../api/agent-session";
 import { snakeToCamel } from "../api/case";
 import { fetchSessionMessages, type SessionMessagesPage } from "../api/session-messages";
 import { parseTurnResult, pickResult, TURN_RESULT_EVENT_TYPE, type TurnResult } from "../api/turn-result";
@@ -92,7 +93,8 @@ export const RESULT_RECONCILE_SEQ_WINDOW = 200;
  * is reopened. Two bounded reads, each at most `RESULT_RECONCILE_SEQ_WINDOW` seqs: the window behind the resume
  * point (replies delivered before the drop) and the window behind `replayedToSeq`, where the server's replay
  * ended (replies it replayed from storage). A resume point of 0 has no delivered reply of its own; its replay
- * window is still read. Returns how many results it adopted.
+ * window is still read. Returns how many results it adopted. `onStoredEnvelope` sees every row read, so a
+ * caller can adopt another kind of row the stream could not replay (an Instant Read note below the resume point).
  */
 export async function reconcileMessageResults(
   sessionId: string,
@@ -102,6 +104,7 @@ export async function reconcileMessageResults(
     range,
   ) => fetchSessionMessages(id, range),
   replayedToSeq = resumedAfterSeq,
+  onStoredEnvelope: (envelope: AgentEventEnvelope) => void = () => {},
 ): Promise<number> {
   const resumed = Number.isSafeInteger(resumedAfterSeq) && resumedAfterSeq > 0 ? resumedAfterSeq : 0;
   const replayedTo = Number.isSafeInteger(replayedToSeq) ? Math.max(resumed, replayedToSeq) : resumed;
@@ -114,6 +117,7 @@ export async function reconcileMessageResults(
   for (const range of ranges) {
     const page = await fetchPage(sessionId, range);
     for (const envelope of page.messages) {
+      onStoredEnvelope(envelope);
       if (envelope.messageType !== "message" || envelope.content.type !== "message") continue;
       if (envelope.content.role !== "assistant" || !envelope.content.result) continue;
       const known = useMessageResultStore.getState().byMessageId[envelope.id];

@@ -59,6 +59,8 @@ const CachedPrincipalSchema = v.object({
 const CachedAuthUserSchema = v.object({
   id: v.string(),
   email: v.string(),
+  /** A setup-link owner with no real email yet: Settings → Models offers "Add a sign-in email". */
+  emailPlaceholder: v.optional(v.boolean()),
   name: v.string(),
   role: v.picklist(["user", "admin"]),
   avatarUrl: v.nullable(v.string()),
@@ -107,6 +109,7 @@ export function readCachedUser(): AuthUser | null {
       onboarding: rawOnboarding,
       canSendTalentTasks,
       teamLogoUrl,
+      emailPlaceholder,
       ...user
     } = parsed.output;
     const onboarding = parseOnboardingState(rawOnboarding);
@@ -118,6 +121,7 @@ export function readCachedUser(): AuthUser | null {
       ...(agentModelToggles === undefined ? {} : { agentModelToggles }),
       ...(canSendTalentTasks === undefined ? {} : { canSendTalentTasks }),
       ...(teamLogoUrl === undefined ? {} : { teamLogoUrl }),
+      ...(emailPlaceholder === undefined ? {} : { emailPlaceholder }),
     };
   } catch {
     clearCachedUser();

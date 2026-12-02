@@ -39,42 +39,17 @@ interface VoicePromptControlProps {
   autoStart?: boolean;
   onAutoStartConsumed?: () => void;
   /** Mobile only: drop the microphone-selector dropdown for a single-mic
-   *  layout. Scoped to the new-chat composer; shared callers (AgentPromptBar)
-   *  keep the selector. */
+   *  layout, as both phone composers (new chat and in-chat) do. */
   hideDeviceSelector?: boolean;
-  /** `lg`: the in-chat phone composer's larger microphone menu. The menu is
-   *  portalled out of the composer, so its size travels as a prop. */
-  menuSize?: "default" | "lg";
   /** The phone new-chat composer's dictation takes its whole action row:
    *  cancel, the live waveform after a timer, and a round confirm sized like
    *  Send. It draws its own waveform, so `onRecordingChange` is not needed. */
   recordingBar?: boolean;
 }
 
-// The microphone menu at its two sizes; `lg` is a quarter larger for a phone thumb.
-const voiceDeviceMenuVariants = cva("", {
-  variants: { size: { default: "w-52", lg: "w-65" } },
-  defaultVariants: { size: "default" },
-});
-const voiceDeviceMenuTextVariants = cva("", {
-  variants: { size: { default: "text-xs", lg: "text-sm" } },
-  defaultVariants: { size: "default" },
-});
-const voiceDeviceMenuItemVariants = cva("", {
-  variants: { size: { default: "", lg: "min-h-9 py-2 text-sm [&_svg:not([class*='size-'])]:size-4.5" } },
-  defaultVariants: { size: "default" },
-});
-const voiceDeviceMeterVariants = cva("flex flex-1 items-center justify-end gap-px", {
-  variants: { size: { default: "h-6", lg: "h-7.5" } },
-  defaultVariants: { size: "default" },
-});
-const voiceDeviceMeterBarVariants = cva(
-  "origin-center rounded-full bg-primary transition-transform duration-75 motion-reduce:transition-none",
-  {
-    variants: { size: { default: "h-6 w-1", lg: "h-7.5 w-1.25" } },
-    defaultVariants: { size: "default" },
-  },
-);
+const VOICE_DEVICE_METER_CLASS = "flex h-6 flex-1 items-center justify-end gap-px";
+const VOICE_DEVICE_METER_BAR_CLASS =
+  "h-6 w-1 origin-center rounded-full bg-primary transition-transform duration-75 motion-reduce:transition-none";
 
 // The recording timer: centered in the inline row, left-aligned in the single-mic bar.
 // `data-near-limit` (the last stretch before the auto-stop) turns it to the warning color.
@@ -139,7 +114,6 @@ export const VoicePromptControl = memo(function VoicePromptControl({
   autoStart = false,
   onAutoStartConsumed,
   hideDeviceSelector = false,
-  menuSize = "default",
   recordingBar = false,
 }: VoicePromptControlProps) {
   const isMobile = useIsMobile();
@@ -440,25 +414,18 @@ export const VoicePromptControl = memo(function VoicePromptControl({
           </TooltipTrigger>
           <TooltipContent>Choose microphone</TooltipContent>
         </Tooltip>
-        <DropdownMenuContent align="end" className={voiceDeviceMenuVariants({ size: menuSize })}>
+        <DropdownMenuContent align="end" className="w-52">
           {voice.audioInputPreviewError ? (
-            <p
-              className={voiceDeviceMenuTextVariants({ size: menuSize, className: "px-2 py-1.5 text-destructive" })}
-              role="status"
-            >
+            <p className="px-2 py-1.5 text-xs text-destructive" role="status">
               {voice.audioInputPreviewError}
             </p>
           ) : (
             <div className="flex items-center gap-2 px-2 py-2" role="status" aria-label="Live microphone input level">
-              <span
-                className={voiceDeviceMenuTextVariants({ size: menuSize, className: "shrink-0 text-muted-foreground" })}
-              >
-                Listening
-              </span>
+              <span className="shrink-0 text-xs text-muted-foreground">Listening</span>
               <AudioInputLevelMeter
                 level={voice.audioInputLevel}
-                className={voiceDeviceMeterVariants({ size: menuSize })}
-                barClassName={voiceDeviceMeterBarVariants({ size: menuSize })}
+                className={VOICE_DEVICE_METER_CLASS}
+                barClassName={VOICE_DEVICE_METER_BAR_CLASS}
               />
             </div>
           )}
@@ -471,18 +438,13 @@ export const VoicePromptControl = memo(function VoicePromptControl({
               void voice.startAudioInputPreview(deviceId);
             }}
           >
-            <DropdownMenuRadioItem
-              value={DEFAULT_AUDIO_INPUT_VALUE}
-              className={voiceDeviceMenuItemVariants({ size: menuSize })}
-              onSelect={(event) => event.preventDefault()}
-            >
+            <DropdownMenuRadioItem value={DEFAULT_AUDIO_INPUT_VALUE} onSelect={(event) => event.preventDefault()}>
               Default microphone
             </DropdownMenuRadioItem>
             {voice.audioInputDevices.map((device) => (
               <DropdownMenuRadioItem
                 key={device.deviceId}
                 value={device.deviceId}
-                className={voiceDeviceMenuItemVariants({ size: menuSize })}
                 onSelect={(event) => event.preventDefault()}
               >
                 {device.label}

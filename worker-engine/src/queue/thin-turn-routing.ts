@@ -33,3 +33,12 @@ export function promptSkillsForTurn<T>(input: {
 }): T | [] {
   return input.skills;
 }
+
+/** Every turn is classic here, so the capability seed always runs. */
+export function suppressesCapabilitySeed(_input: {
+  usesThinCore: boolean;
+  provider: string;
+  hasChatContext: boolean;
+}): boolean {
+  return false;
+}

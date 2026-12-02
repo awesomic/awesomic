@@ -1,5 +1,6 @@
 import { X } from "lucide-react";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
+import { displayEmail } from "@/lib/display-email";
 import type { ChatPerson } from "../../api/chats";
 import { ChatPersonAvatar } from "../project/generation-byline";
 import {
@@ -18,7 +19,7 @@ import { chatPersonLabel, filterChatPeople } from "./people-search";
 export type PeopleLoadState = "loading" | "error" | "ready";
 
 function personDetail(person: ChatPerson): string | null {
-  return [person.jobTitle, person.isTalent ? "Talent" : null].filter(Boolean).join(" · ") || person.email || null;
+  return [person.jobTitle, person.isTalent ? "Talent" : null].filter(Boolean).join(" · ") || displayEmail(person.email);
 }
 
 /**

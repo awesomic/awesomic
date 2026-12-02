@@ -285,6 +285,8 @@ describe("personal-account terms are required by placement", () => {
     const redelivered = await route(RUNTIME_PROVIDER_CLOUD_RUNNER, messageId);
     expect(redelivered.selection?.id).toBe(first.selection?.id);
     expect(redelivered.providerAuthRefusal?.code).toBe("risk_ack_required");
+    // The reused selection's own account is the one the card names.
+    expect(redelivered.providerAuthRefusal?.accountId).toBe(ACCOUNT_ID);
   });
 
   test("a v1 owner's runner turn refuses with risk_ack_required until v2 is acknowledged", async () => {
@@ -292,6 +294,8 @@ describe("personal-account terms are required by placement", () => {
     for (const kind of [RUNTIME_PROVIDER_CLOUD_RUNNER, "digitalocean"] as const) {
       const refused = await route(kind);
       expect(refused.providerAuthRefusal?.code, kind).toBe("risk_ack_required");
+      // The refusal names the account; the Studio selection row cannot hold it.
+      expect(refused.providerAuthRefusal?.accountId, kind).toBe(ACCOUNT_ID);
       expect(refused.selection, kind).toMatchObject({ auth_source: "studio", selection_reason: "risk_ack_required" });
     }
 

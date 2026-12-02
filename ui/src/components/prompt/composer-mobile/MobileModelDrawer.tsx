@@ -72,7 +72,6 @@ export const MobileModelDrawer = memo(function MobileModelDrawer({
           size="sm"
           disabled={submitting || creatingBusy}
           aria-label="Model"
-          data-composer-setting
           onClick={() => setModelSheetView("root")}
           className={cn("size-9 min-h-9 shrink-0 px-0 font-normal", WIDE_PHONE_LABELLED_SETTING_CLASS)}
         >

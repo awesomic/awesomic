@@ -15,6 +15,7 @@ import { usePreviewLinkRelay } from "@/hooks/use-preview-link-relay";
 import { buildCurrentViewerPreviewFetchInit, usePublicAgentPreview } from "@/hooks/use-public-agent-preview";
 import { attachLazyPreviewAssetBridge } from "@/lib/agent-preview-lazy-assets";
 import { ARTIFACT_IFRAME_SANDBOX } from "@/lib/artifact-iframe-sandbox";
+import { displayEmail } from "@/lib/display-email";
 import { shouldIgnorePreviewArrowKey } from "@/lib/preview-arrow-relay";
 import {
   formatSlideLabel,
@@ -296,7 +297,10 @@ function PreviewAccessDenied(): ReactElement {
     navigate("/login", { replace: true });
   }, [location.pathname, location.search, logout, navigate, user]);
 
-  const heading = user ? `This preview isn't shared with ${user.email}.` : "You don't have access to this preview.";
+  const shownEmail = user ? displayEmail(user.email) : null;
+  const heading = user
+    ? `This preview isn't shared with ${shownEmail ?? "your account"}.`
+    : "You don't have access to this preview.";
   const subtext = user
     ? "Log in with a different account to view this shared preview."
     : "Log in to Awesomic to view this shared preview.";

@@ -13,8 +13,13 @@
  *   printf '%s' "$P" | docker compose exec -T worker \
  *     bun run scripts/create-admin.ts --reset-password you@example.com
  *
- * The password is always read from stdin. Exit codes: 0 done, 1 refused or
- * failed, 3 already installed (create only).
+ * Sign the owner in from the shell (`./awesomic open`; any admission mode): writes a
+ * one-time, ten-minute code (`src/auth/signin-code.ts`) and prints it once to stdout as
+ * `AWESOMIC_SIGNIN_CODE=<code>`; the CLI opens `<PUBLIC_APP_URL>/install#signin=<code>`:
+ *   docker compose exec -T worker bun run scripts/create-admin.ts --signin-code
+ *
+ * Create and reset read the password from stdin; --signin-code reads nothing. Exit
+ * codes: 0 done, 1 refused or failed, 3 already installed (create only).
  */
 
 import Redis from "ioredis";
@@ -23,17 +28,21 @@ import { loginFailKey } from "../src/api/lib/login-lockout.ts";
 import { createFirstAdmin, InstallDoneError } from "../src/auth/first-admin.ts";
 import { hashPassword } from "../src/auth/helpers.ts";
 import { parseInternalAdmissionMode } from "../src/auth/internal-admission.ts";
+import { FIRST_PLATFORM_ADMIN_SQL, issueSigninCode, SIGNIN_CODE_PREFIX } from "../src/auth/signin-code.ts";
 import type { PgPool } from "../src/db/pool.ts";
 
 export const EXIT_ALREADY_INSTALLED = 3;
 export const INVITE_ONLY_REFUSAL =
   "Refusing to run: set INTERNAL_ADMISSION_MODE=invite-only or create the owner on /install";
+export const NO_OWNER_FOR_SIGNIN = "No owner account yet: open the setup link instead (./awesomic setup prints it)";
 
 export interface CreateAdminArgs {
   email: string;
   name: string;
   resetPasswordEmail: string;
   password: string;
+  /** `--signin-code`: issue a one-time sign-in code for the first platform admin. */
+  signinCode: boolean;
 }
 
 export function parseCreateAdminArgs(argv: string[], password: string): CreateAdminArgs {
@@ -41,7 +50,13 @@ export function parseCreateAdminArgs(argv: string[], password: string): CreateAd
     const index = argv.indexOf(name);
     return index >= 0 ? (argv[index + 1] ?? "") : "";
   };
-  return { email: flag("--email"), name: flag("--name"), resetPasswordEmail: flag("--reset-password"), password };
+  return {
+    email: flag("--email"),
+    name: flag("--name"),
+    resetPasswordEmail: flag("--reset-password"),
+    password,
+    signinCode: argv.includes("--signin-code"),
+  };
 }
 
 /** Clears the sign-in lockout counter `auth.ts` keeps in Redis for an email. */
@@ -73,6 +88,16 @@ export async function resetPassword(
   await clearLockout?.(loginFailKey(normalized));
 }
 
+/** Issues a sign-in code only when there is an admin for it to sign in. */
+export async function issueOwnerSigninCode(
+  pool: Pick<PgPool, "query">,
+  issue: () => Promise<string> = () => issueSigninCode(),
+): Promise<{ code: number; message: string }> {
+  const admin = (await pool.query<{ id: string }>(FIRST_PLATFORM_ADMIN_SQL)).rows[0];
+  if (!admin) return { code: 1, message: NO_OWNER_FOR_SIGNIN };
+  return { code: 0, message: `${SIGNIN_CODE_PREFIX}${await issue()}` };
+}
+
 /** Runs one CLI invocation and returns its exit code and the line to print. */
 export async function runCreateAdmin(
   pool: PgPool,
@@ -81,6 +106,7 @@ export async function runCreateAdmin(
   clearLockout?: ClearLoginLockout,
 ): Promise<{ code: number; message: string }> {
   try {
+    if (args.signinCode) return await issueOwnerSigninCode(pool);
     if (args.resetPasswordEmail) {
       await resetPassword(pool, args.resetPasswordEmail, args.password, clearLockout);
       return { code: 0, message: `Password reset for ${args.resetPasswordEmail.trim().toLowerCase()}` };
@@ -99,7 +125,8 @@ export async function runCreateAdmin(
 }
 
 if (import.meta.main) {
-  const password = (await Bun.stdin.text()).replace(/\r?\n$/, "");
+  const signinCode = process.argv.includes("--signin-code");
+  const password = signinCode ? "" : (await Bun.stdin.text()).replace(/\r?\n$/, "");
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
   const redis = process.env.REDIS_URL ? new Redis(process.env.REDIS_URL, { lazyConnect: true }) : null;
   try {

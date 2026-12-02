@@ -12,6 +12,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { AnthropicLike } from "@/agent/title-generator.ts";
 import { recordStudioProviderSpend } from "@/monitoring/studio-provider-spend.ts";
 import { loadConfigSafe } from "@/shared/config.ts";
+import { serverProviderKey } from "@/shared/server-provider-keys.ts";
 import {
   MAX_NEXT_STEPS,
   NEXT_STEP_KINDS,
@@ -114,7 +115,7 @@ export interface GenerateNextStepsOptions {
 /** Ask the fast model for the buttons; an empty list when it offers nothing usable. */
 export async function generateNextSteps(input: NextStepsInput, opts: GenerateNextStepsOptions): Promise<NextStep[]> {
   const client: AnthropicLike =
-    opts.client ?? new Anthropic({ apiKey: opts.apiKey ?? process.env.ANTHROPIC_API_KEY ?? "" });
+    opts.client ?? new Anthropic({ apiKey: opts.apiKey ?? serverProviderKey("anthropic") ?? "" });
   const model = loadConfigSafe().fastModel;
   if (!model) return [];
   const shown = input.alreadyShown.length > 0 ? input.alreadyShown.join("; ") : "(none)";

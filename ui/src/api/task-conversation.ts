@@ -383,6 +383,8 @@ const LifecycleSchema = v.strictObject({
       errorCode: v.picklist(PERSISTED_PROVIDER_SUBSCRIPTION_ERROR_CODES),
       provider: v.picklist(PROVIDER_SUBSCRIPTION_PROVIDERS),
       authSource: v.optional(v.picklist(PROVIDER_AUTH_SOURCE_VALUES)),
+      /** On a terms refusal (requested with `include_provider_auth_account`): the account it is about. */
+      accountId: v.optional(v.string()),
       sessionId: v.string(),
       parentId: v.string(),
     }),
@@ -512,6 +514,12 @@ export const TASK_CONVERSATION_INCLUDE_TOOL_CALLS_QUERY_PARAM = "include_tool_ca
 export const TASK_CONVERSATION_INCLUDE_RESULT_QUERY_PARAM = "include_result";
 /** Asks for the provider-auth card fields on a failed turn's lifecycle row; a server without it ignores the parameter. */
 export const TASK_CONVERSATION_INCLUDE_PROVIDER_AUTH_FAILURE_QUERY_PARAM = "include_provider_auth_failure";
+/**
+ * Asks for `accountId` on that card's fields; a server without it ignores the
+ * parameter. Separate because a bundle on the first parameter alone parses the
+ * fields strictly.
+ */
+export const TASK_CONVERSATION_INCLUDE_PROVIDER_AUTH_ACCOUNT_QUERY_PARAM = "include_provider_auth_account";
 
 export interface FetchTaskConversationOptions {
   cursor?: string | null;
@@ -534,6 +542,7 @@ export async function fetchTaskConversation(
     [TASK_CONVERSATION_INCLUDE_TOOL_CALLS_QUERY_PARAM]: "true",
     [TASK_CONVERSATION_INCLUDE_RESULT_QUERY_PARAM]: "true",
     [TASK_CONVERSATION_INCLUDE_PROVIDER_AUTH_FAILURE_QUERY_PARAM]: "true",
+    [TASK_CONVERSATION_INCLUDE_PROVIDER_AUTH_ACCOUNT_QUERY_PARAM]: "true",
   })}`;
   return request<TaskConversationPage>(path, {
     schema: TaskConversationPageSchema,

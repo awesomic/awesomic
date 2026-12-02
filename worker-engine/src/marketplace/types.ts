@@ -1,6 +1,7 @@
 import type { PlanningCardState } from "@/agent/brief-planner/planning-progress.ts";
 import type { TaskHoldReason } from "@/agent/task-billing-hold.ts";
 import type { PackWebhookPayload } from "@/modules/talent-packs/index.ts";
+import type { MarketplacePendingQuestion } from "./system-question.ts";
 export type MarketplaceTaskStatusId = 1 | 2 | 3 | 10 | 11;
 export type MarketplaceWritableStatusId = 1 | 3 | 11;
 
@@ -31,6 +32,8 @@ export interface HumanTaskSummary {
   project_name: string;
   archive: boolean;
   description_html?: string;
+  /** The task's deadline as `YYYY-MM-DD`; absent from a Marketplace older than the edit, null when none is set. */
+  deadline?: string | null;
   talent: MarketplaceTalent | null;
   unread_count: number;
   last_activity_at: string;
@@ -105,6 +108,8 @@ interface HumanUpdateItem extends HumanTimelineBase {
   summary: string;
   is_extra: boolean;
   feedback_url: string | null;
+  /** This company's vote on the update; null until someone votes, and always null for a talent viewer. */
+  feedback?: UpdateFeedbackValue | null;
 }
 
 interface HumanStatusChangeItem extends HumanTimelineBase {
@@ -224,6 +229,8 @@ export interface HumanTaskDetail {
     completed: boolean;
     account_manager: { name: string; booking_url: string | null } | null;
   } | null;
+  /** The Marketplace's open questions to the client (match check, day off); `[]` for a talent viewer. */
+  pending_questions?: MarketplacePendingQuestion[];
   pinned?: Array<{
     message_id: string;
     excerpt: string;
@@ -562,6 +569,27 @@ export interface MarketplaceCall {
   status: MarketplaceCallStatus;
   start_at: string;
   end_at: string;
+}
+
+/** A client's vote on a talent update: "Looks good" is a like, "Request changes" a dislike. */
+export const UPDATE_FEEDBACK_VALUES = ["like", "dislike"] as const;
+export type UpdateFeedbackValue = (typeof UPDATE_FEEDBACK_VALUES)[number];
+
+export function isUpdateFeedbackValue(value: unknown): value is UpdateFeedbackValue {
+  return typeof value === "string" && (UPDATE_FEEDBACK_VALUES as readonly string[]).includes(value);
+}
+
+export interface UpdateFeedbackInput {
+  value: UpdateFeedbackValue;
+  /** Kept only with a dislike. */
+  comment?: string;
+}
+
+export interface MarketplaceUpdateFeedback {
+  update_id: string;
+  value: UpdateFeedbackValue;
+  /** False when the same vote was already stored. */
+  changed: boolean;
 }
 
 export interface MarketplaceGift {

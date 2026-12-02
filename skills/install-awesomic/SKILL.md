@@ -19,10 +19,10 @@ Safety, always:
   (setup keeps its image pins there).
 - Never read, print or summarise either `.env` file, and never run `docker compose config` or
   `docker inspect` here. Change one setting at a time with `perl -pi -e`, as shown below.
-- Never ask the human to paste a key or password into this chat: they type secrets into the
-  file in their own editor. Never choose, type or see the owner's password.
-- The setup link creates the owner account: give it only to the human, never in a public place.
-  Worker logs contain it too, so always filter them with `grep`.
+- Never ask the human to paste a key or password into this chat: they connect their AI (Claude plan or
+  an API key) in the app. Never choose, type or see the owner's password.
+- The setup link signs its opener in as the owner: give it only to the human, never in a public
+  place. Worker logs contain it too, so always filter them with `grep`.
 - Never stop another program on their machine without asking. A command blocked by your sandbox,
   a permission prompt or sudo: ask the human; do not work around it.
 
@@ -74,11 +74,8 @@ Ask "laptop or server?" once unless it is obvious (macOS, Windows or a desktop =
   limits port 443 to their networks (their own IP included) and keeps port 80 open to everyone:
   the HTTPS certificate is issued through it. Do not rely on editing `Caddyfile.selfhost`: every
   update replaces that file. docs/self-hosting.md § Private use on a public host.
-- Model key (now saves a restart later): open the file for the human (macOS
-  `open -e worker-engine/.env`; on a server they run `nano worker-engine/.env` themselves). They fill
-  `ANTHROPIC_API_KEY=` or `OPENAI_API_KEY=` in the self-host block at the end of the file and tell
-  you. Check without printing values:
-  `awk -F= '/^(ANTHROPIC|OPENAI)_API_KEY=/{v[$1]=$2} END{for(k in v) print k, (v[k]==""?"empty":"set")}' worker-engine/.env`
+- Model keys: nothing to do here. The human connects their AI in the app on their first Send
+  (or in **Settings → Models**); no file to edit, no restart.
 
 ## 4. Install
 
@@ -94,7 +91,8 @@ signed releases always come from `awesomic/awesomic`, so only `--build` installs
 - `setup exit 0`: the line starting with `AWESOMIC_SETUP_URL=` holds the human's link
   (`<PUBLIC_APP_URL>/install#code=XXXX-XXXX-XXXX`). "Automatic updates are off" means it built from
   this checkout; tell the human.
-- `setup exit 3`: Awesomic is already installed; the owner signs in at `/login`. Go to step 7.
+- `setup exit 3`: Awesomic is already installed; `./awesomic open --no-open` prints a one-time
+  sign-in link for the owner (`AWESOMIC_SIGNIN_URL=`). Go to step 7.
 - Anything else: section 8. After an interrupted run the next run may only roll back ("the install
   did not finish"); run it once more.
 
@@ -110,20 +108,18 @@ file themselves): the human runs `./awesomic setup --owner-email <email> --owner
 
 ## 6. Hand off (the human's step)
 
-Give the human the `AWESOMIC_SETUP_URL` link and say: open it in your browser and create your owner
-account; Awesomic then asks you to connect a free Awesomic account (it adds Awesomic skills, apps
-and trends; you need to own the Awesomic team you connect). Treat the link like a password: it
-works once, and only until the worker restarts (reboot, Docker restart, the nightly update,
-applying a key). Restart nothing until they confirm. Lost or dead link: the current one is
-`<PUBLIC_APP_URL>/install#code=` followed by the output of
-`docker compose -f docker-compose.selfhost.yml exec -T worker sh -c 'cat /app/worker-engine/artifacts/install/setup-code 2>/dev/null || true'`;
-empty output means the owner already exists.
+Give the human the `AWESOMIC_SETUP_URL` link and say: open it in your browser; it signs you in
+as the owner, no form. Type your first prompt; on the first Send Awesomic asks how to power the AI
+(your Claude plan, or an API key you paste). Add your email and password in Settings
+whenever you like. Treat the link like a password: it works until it is claimed, even after a
+restart, then never again. Lost link: `./awesomic open --no-open` prints the setup link again, or,
+once claimed, a one-time sign-in link that works for 10 minutes.
 
 ## 7. After the human confirms
 
 1. `curl -sf <PUBLIC_APP_URL>/api/auth/admission` now shows `"install_required":false`.
-2. No model key yet: the recipe in step 3 (optional `OPENROUTER_API_KEY` adds images and video),
-   then `docker compose -f docker-compose.selfhost.yml up -d worker`. Never echo a key.
+2. Model keys live in the app (**Settings → Models**; an OpenRouter key adds images and video).
+   Never ask for a key in chat, and never edit one into a file for them.
 3. Teammates join by invite from Team settings (`INTERNAL_ADMISSION_MODE=invite-only` is the
    default). Opening sign-up is the human's choice: docs/self-hosting.md § Sign-up.
 4. Tell them: Awesomic runs while Docker runs; updates install themselves nightly when setup
@@ -139,8 +135,9 @@ empty output means the owner already exists.
 | `has neither an image nor a build context` | The first install rolled back: read the worker's last words with the command below, fix that, run setup again. |
 | `host chat isolation failed` | The kernel or Docker Desktop lacks Landlock: docs/self-hosting.md § Requirements. |
 | `INSTALL_REQUIRED` | Nobody owns this instance yet: open the setup link first. |
-| `SETUP_CODE_INVALID` | The link is old or used: read the current code as in step 6. |
-| `INSTALL_DONE` | Already set up: sign in at `/login`, or ask the owner for an invite. |
+| `SETUP_CODE_INVALID` | The link is old or used: `./awesomic open --no-open` prints a working one. |
+| `SIGNIN_CODE_INVALID` | The sign-in link timed out (10 minutes) or was used: run `./awesomic open` again. |
+| `INSTALL_DONE` | Already set up: `./awesomic open`, sign in at `/login`, or ask the owner for an invite. |
 | `REDIS_PASSWORD is empty` | The generate-once block is empty: run `./awesomic setup` again. |
 | A database login error | `worker-engine/.env` no longer matches the database (replaced, or old volumes). Stop and tell the human; never delete a volume or change a generated value. |
 | An update question | Updates log to `logs/update.log`: docs/self-hosting.md § Updates. Never `git pull` over an installed Studio. |

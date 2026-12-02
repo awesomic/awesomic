@@ -99,6 +99,8 @@ export interface ExecuteAgentTurnInput {
     recovery?: SandboxRecoveryBuildContext,
   ): RunAgentTurnInput;
   store: Pick<AgentSessionStore, "latestSeq" | "appendMessage" | "updateProviderSessionId" | "loadMessages">;
+  /** A sequence number kept for a row written beside the turn (an Instant Read note); the turn's rows start after it. */
+  seqFloor?: number;
   bus: Pick<ChatEventBus, "publish">;
   providerAuthSelection: ProviderAuthSelectionRow | null;
   /** Marks calls that use the author's own credentials in a shared chat; null when nothing needs marking. */
@@ -304,7 +306,8 @@ export async function executeAgentTurn(input: ExecuteAgentTurnInput): Promise<Ag
   // store's latest seq can lag what the chat already received, and the live
   // chat drops a repeated seq. Every row this turn writes starts above both.
   let highestSeq = 0;
-  const nextSeq = async (): Promise<number> => Math.max(await input.store.latestSeq(input.sessionId), highestSeq) + 1;
+  const nextSeq = async (): Promise<number> =>
+    Math.max(await input.store.latestSeq(input.sessionId), highestSeq, input.seqFloor ?? 0) + 1;
   // Replies a dropped attempt streamed before it was resumed. They are part of
   // the answer the person watched arrive, so a resumed success keeps them.
   const carriedAssistantMessages: AgentEventEnvelope[] = [];

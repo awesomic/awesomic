@@ -215,6 +215,8 @@ run_ui() {
   # `editable-breadcrumb-name` and `GenerationRow` show a chat's title and last message through
   # the chat's path display layer (no `/vercel/` path, the stored title still renamed); both
   # sit in `components/project`, excluded above, and each runs in its own process.
+  # `composer-settings-card` and `composer-settings-tab` are the phone composer's settings capsule
+  # and the tab its card shows, shared by Recents and a chat; they sit in `components/project` too.
   # `browser` (the in-app browser tabs, panels and phone controls) and `keychain` (Browser logins:
   # save, import, share) sit in the excluded `components` area; each directory passes in one process.
   for focused in "${UI_FOCUSED[@]}"; do
@@ -295,6 +297,8 @@ UI_FOCUSED=(
   src/components/project/__tests__/ProjectFileMenu.isolated.test.tsx
   src/components/project/__tests__/ProjectListView.selection-bar.isolated.test.tsx
   src/components/comments/__tests__/comment-send-to-chat.test.tsx
+  src/components/project/__tests__/composer-settings-card.test.tsx
+  src/components/project/__tests__/composer-settings-tab.test.ts
   src/components/project/__tests__/new-chat-first-send-outcome.test.ts
   src/components/project/__tests__/talent-brief-attempt-fingerprint.test.ts
   src/components/project/__tests__/talent-brief-submission.test.ts

@@ -42,26 +42,33 @@ describe("skills/install-awesomic/SKILL.md", () => {
   });
 
   test("every setting it names is in worker-engine/.env.example", () => {
-    // AWESOMIC_SETUP_URL= is the line setup prints, not a setting; the two host ports are Compose
-    // settings that live in the .env next to docker-compose.selfhost.yml.
+    // AWESOMIC_SETUP_URL= and AWESOMIC_SIGNIN_URL= are lines the CLI prints, not settings; the two
+    // host ports are Compose settings that live in the .env next to docker-compose.selfhost.yml.
     const composePorts = ["AWESOMIC_HTTP_PORT", "AWESOMIC_HTTPS_PORT"];
     for (const name of composePorts) expect(read("docker-compose.selfhost.yml")).toContain(`\${${name}:-`);
     const settings = new Set(
       skill
         .match(/\b[A-Z][A-Z0-9]*_[A-Z0-9_]+(?==)/g)
-        ?.filter((name) => name !== "AWESOMIC_SETUP_URL" && !composePorts.includes(name)),
+        ?.filter(
+          (name) => !["AWESOMIC_SETUP_URL", "AWESOMIC_SIGNIN_URL"].includes(name) && !composePorts.includes(name),
+        ),
     );
     for (const name of ["PUBLIC_APP_URL", "APP_HOST", "SITES_BASE_DOMAIN", "INTERNAL_ADMISSION_MODE"]) {
       expect(skill).toContain(name);
       settings.add(name);
     }
-    for (const name of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "OPENROUTER_API_KEY"]) settings.add(name);
     // APP_HOST and SITES_BASE_DOMAIN ship commented out (an empty value crashes Caddy).
     for (const name of settings) expect(envExample).toMatch(new RegExp(`^(# )?${name}=`, "m"));
   });
 
   test("every error code it names is one the worker returns", () => {
-    const codes = ["INSTALL_REQUIRED", "SETUP_CODE_INVALID", "INSTALL_DONE", "EMAIL_NOT_CONFIGURED"];
+    const codes = [
+      "INSTALL_REQUIRED",
+      "SETUP_CODE_INVALID",
+      "SIGNIN_CODE_INVALID",
+      "INSTALL_DONE",
+      "EMAIL_NOT_CONFIGURED",
+    ];
     for (const code of codes) {
       expect(skill).toContain(`\`${code}\``);
       expect(workerSource).toContain(`"${code}"`);
@@ -82,7 +89,13 @@ describe("skills/install-awesomic/SKILL.md", () => {
     // The volume prefix awesomic_ and the container awesomic-worker-1 come from the project name.
     expect(read("docker-compose.selfhost.yml")).toMatch(/^name: awesomic$/m);
     expect(read("awesomic")).toContain('sh -c "cat $SETUP_CODE_PATH 2>/dev/null || true"');
-    expect(skill).toContain("sh -c 'cat /app/worker-engine/artifacts/install/setup-code 2>/dev/null || true'");
+    expect(read("awesomic")).toContain("AWESOMIC_SIGNIN_URL=");
+    expect(skill).toContain("./awesomic open --no-open");
+  });
+
+  test("never sends the human to a file for model keys: they connect their AI in the app", () => {
+    expect(skill).not.toMatch(/(ANTHROPIC|OPENAI|OPENROUTER)_API_KEY/);
+    expect(skill).toContain("Settings → Models");
   });
 
   test("every docs/self-hosting.md section it points to exists", () => {

@@ -37,6 +37,8 @@ describe("app settings", () => {
     expect(snapshot.values).toEqual({
       "email.transactional_from": instanceDefaults.emailSenders.transactionalFrom,
       "email.transactional_reply_to": instanceDefaults.emailSenders.transactionalReplyTo,
+      "email.account_from": "",
+      "email.account_reply_to": "",
       "email.marketing_from": "hi@news.example.com",
       "email.marketing_reply_to": instanceDefaults.emailSenders.marketingReplyTo,
     });
@@ -62,6 +64,17 @@ describe("app settings", () => {
     expect(parseAppSettingsPatch({ "email.marketing_from": " b@news.example.com " })).toEqual({
       "email.marketing_from": "b@news.example.com",
     });
+  });
+
+  test("an account address may be saved empty, but not invalid", () => {
+    expect(parseAppSettingsPatch({ "email.account_from": "  ", "email.account_reply_to": "help@example.com" })).toEqual(
+      {
+        "email.account_from": "",
+        "email.account_reply_to": "help@example.com",
+      },
+    );
+    expect(() => parseAppSettingsPatch({ "email.account_from": "nope" })).toThrow(ValidationError);
+    expect(() => parseAppSettingsPatch({ "email.transactional_from": "" })).toThrow(ValidationError);
   });
 
   test("a patch with an unknown key, a bad email or nothing in it is refused, naming each field", () => {

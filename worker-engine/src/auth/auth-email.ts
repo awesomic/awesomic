@@ -1,11 +1,13 @@
 /**
  * Links and bodies of the account emails Studio sends: the shared origin and set-password link
- * builders, HTML escaping, the "Verify your access" email of a security claim, and the invite email of
- * a teammate added from Settings → Team.
+ * builders, the "Verify your access" email of a security claim, the invite email of a teammate added
+ * from Settings → Team, and the Facebook email confirmation.
  *
- * Every builder returns `{ subject, html, text }` in the same plain Awesomic template the other
- * auth emails use (`buildVerificationEmail`, `buildPasswordResetEmail` in `auth/password-reset-link.ts`).
+ * Every account email (these three, `buildVerificationEmail`, `buildPasswordResetEmail`) renders in the shared
+ * frame (`email/email-layout.ts`) and goes out from the admin's account sender (`sender: "account"`).
  */
+
+import { buildFramedEmail, type EmailBody, emailLogoUrl } from "@/email/email-layout.ts";
 
 const PASSWORD_RESET_TOKEN_PARAM = "reset_token";
 const PASSWORD_RESET_TOKEN_PLACEHOLDER = "{token}";
@@ -21,12 +23,6 @@ export const VERIFY_ACCESS_LINK_PURPOSE = "verify_access";
  * The UI reads the same literal (`ui/src/lib/teammate-invite.ts`).
  */
 const TEAMMATE_INVITE_LINK_PURPOSE = "invite";
-
-export interface EmailBody {
-  subject: string;
-  html: string;
-  text: string;
-}
 
 export function buildAppOrigin(req: Request): string {
   const url = new URL(req.url);
@@ -65,6 +61,11 @@ export function configuredAppOrigin(): string | null {
   }
 }
 
+/** The email logo on the configured app origin only, like every account link (`configuredAppOrigin`). */
+export function appEmailLogoUrl(): string | null {
+  return emailLogoUrl(configuredAppOrigin());
+}
+
 /**
  * The set-password link of a security claim: the ordinary reset link, flagged for its framing, on
  * the configured app origin only. Null when no origin is configured, so no claim link is ever sent
@@ -96,68 +97,49 @@ export function buildTeammateInviteUrls(token: string): TeammateInviteUrls | nul
   return { setPasswordUrl: setPasswordUrl.toString(), renewUrl: renewUrl.toString() };
 }
 
-export function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (char) => {
-    switch (char) {
-      case "&":
-        return "&amp;";
-      case "<":
-        return "&lt;";
-      case ">":
-        return "&gt;";
-      case '"':
-        return "&quot;";
-      case "'":
-        return "&#39;";
-      default:
-        return char;
-    }
-  });
-}
-
 /**
  * The security email of a claim. Its wording matches the `/verify-access` page and the
  * set-password form, so the customer reads one story wherever they land.
  */
 export function buildVerifyAccessEmail(name: string | null, verifyUrl: string, expiresInHours: number): EmailBody {
   const greeting = name?.trim() ? `Hi ${name.trim()},` : "Hi,";
-  const intro = "Your Awesomic account is now connected to your company's Awesomic work.";
-  const security = "For your security, we need to confirm it's you before you continue.";
-  const signedOut = "We signed you out of Awesomic on every device until you do.";
-  const action = "Set a new password to finish verifying your access:";
-  const expiry = `This link expires in ${expiresInHours} hours. If it has expired, sign in with your email and we will send you a new one.`;
-  const ignore = "If you didn't expect this email, you can ignore it.";
   return {
-    subject: "Verify your access to Awesomic",
-    html: [
-      `<p>${escapeHtml(greeting)}</p>`,
-      `<p>${escapeHtml(intro)}</p>`,
-      `<p><strong>${escapeHtml(security)}</strong> ${escapeHtml(signedOut)}</p>`,
-      `<p>${escapeHtml(action)}</p>`,
-      `<p><a href="${escapeHtml(verifyUrl)}">Set a new password</a></p>`,
-      `<p>${escapeHtml(expiry)}</p>`,
-      `<p>${escapeHtml(ignore)}</p>`,
-    ].join(""),
-    text: [greeting, "", intro, "", `${security} ${signedOut}`, "", action, verifyUrl, "", expiry, "", ignore].join(
-      "\n",
-    ),
+    ...buildFramedEmail({
+      subject: "Verify your access to Awesomic",
+      logoUrl: appEmailLogoUrl(),
+      intro: [
+        greeting,
+        "Your Awesomic account is now connected to your company's Awesomic work.",
+        {
+          bold: "For your security, we need to confirm it's you before you continue.",
+          text: "We signed you out of Awesomic on every device until you do.",
+        },
+        "Set a new password to finish verifying your access:",
+      ],
+      button: { label: "Set a new password", url: verifyUrl },
+      outro: [
+        `This link expires in ${expiresInHours} hours. If it has expired, sign in with your email and we will send you a new one.`,
+        "If you didn't expect this email, you can ignore it.",
+      ],
+    }),
+    sender: "account",
   };
 }
 
 /** The mailbox proof for a Facebook profile whose Graph email is not itself verified. */
 export function buildFacebookEmailConfirmationEmail(confirmUrl: string): EmailBody {
-  const intro = "Confirm your email to finish signing in to Awesomic with Facebook.";
-  const expiry = "This link works for 30 minutes in the browser where you started signing in.";
-  const ignore = "If you didn't try to sign in to Awesomic with Facebook, ignore this email.";
   return {
-    subject: "Confirm your email to sign in with Facebook",
-    html: [
-      `<p>${escapeHtml(intro)}</p>`,
-      `<p><a href="${escapeHtml(confirmUrl)}">Confirm your email</a></p>`,
-      `<p>${escapeHtml(expiry)}</p>`,
-      `<p>${escapeHtml(ignore)}</p>`,
-    ].join(""),
-    text: [intro, confirmUrl, "", expiry, "", ignore].join("\n"),
+    ...buildFramedEmail({
+      subject: "Confirm your email to sign in with Facebook",
+      logoUrl: appEmailLogoUrl(),
+      intro: ["Confirm your email to finish signing in to Awesomic with Facebook."],
+      button: { label: "Confirm your email", url: confirmUrl },
+      outro: [
+        "This link works for 30 minutes in the browser where you started signing in.",
+        "If you didn't try to sign in to Awesomic with Facebook, ignore this email.",
+      ],
+    }),
+    sender: "account",
   };
 }
 
@@ -174,15 +156,14 @@ export function buildTeammateInviteEmail({ inviterName, companyName, urls }: Tea
   const subject = inviter
     ? `${inviter} added you to ${companyName} on Awesomic`
     : `You were added to ${companyName} on Awesomic`;
-  const added = `${subject}.`;
-  const expiry = "This link expires in 1 hour. If it has expired, get a new one:";
   return {
-    subject,
-    html: [
-      `<p>${escapeHtml(added)}</p>`,
-      `<p><a href="${escapeHtml(urls.setPasswordUrl)}">Set your password</a> to sign in.</p>`,
-      `<p>${escapeHtml(expiry)} <a href="${escapeHtml(urls.renewUrl)}">${escapeHtml(urls.renewUrl)}</a></p>`,
-    ].join(""),
-    text: [added, "", "Set your password to sign in:", urls.setPasswordUrl, "", expiry, urls.renewUrl].join("\n"),
+    ...buildFramedEmail({
+      subject,
+      logoUrl: appEmailLogoUrl(),
+      intro: [`${subject}.`, "Set your password to sign in:"],
+      button: { label: "Set your password", url: urls.setPasswordUrl },
+      outro: ["This link expires in 1 hour. If it has expired, get a new one:", { link: urls.renewUrl }],
+    }),
+    sender: "account",
   };
 }

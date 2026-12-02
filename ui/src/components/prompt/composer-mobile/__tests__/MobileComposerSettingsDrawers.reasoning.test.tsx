@@ -18,7 +18,6 @@ import { createRef } from "react";
 import { renderToString } from "react-dom/server";
 
 import type { PromptComposerEditorHandle } from "@/components/prompt/PromptComposerEditor";
-import { buildContextWindowStats } from "@/lib/context-window-stats";
 import { MobileComposerSettingsDrawers } from "../MobileComposerSettingsDrawers";
 
 function render(
@@ -29,16 +28,13 @@ function render(
   return renderToString(
     <MobileComposerSettingsDrawers
       effortSheetOpen={false}
-      contextSheetOpen={false}
       submitting={false}
       creatingBusy={false}
       reasoningEffort={saved}
       fixedReasoningEffort={fixed}
       model={model as never}
-      contextStats={buildContextWindowStats([], "codex")}
       editorRef={createRef<PromptComposerEditorHandle>()}
       setEffortSheetOpen={() => {}}
-      setContextSheetOpen={() => {}}
       persistReasoningEffort={() => {}}
     />,
   );

@@ -70,7 +70,9 @@ describe("./awesomic setup", () => {
     );
     const installed = run(["setup", "--no-open"], { FAKE_CODE: "" });
     expect(installed.code).toBe(3);
-    expect(installed.out).toContain("already installed: sign in at https://studio.example.com/login");
+    expect(installed.out).toContain(
+      "already installed: sign in at https://studio.example.com/login, or run ./awesomic open",
+    );
   });
 
   test("creates the owner from the shell with the password on stdin, and passes exit 3 through", () => {
@@ -113,6 +115,42 @@ describe("./awesomic setup", () => {
     expect(setupCode).toContain("SETUP_CODE_RELATIVE_PATH = `${ARTIFACT_PATHS.ROOT_DIR}/install/setup-code`");
     expect(dockerfile).toContain("WORKDIR /app/worker-engine");
     expect(script).toContain('SETUP_CODE_PATH="/app/worker-engine/artifacts/install/setup-code"');
+  });
+});
+
+describe("./awesomic open", () => {
+  const SIGNIN = "PQRS-TVWX-YZ01";
+
+  test("opens the setup link while Awesomic is not claimed yet, and never asks for a sign-in code", () => {
+    run(["setup", "--no-open"], { FAKE_CODE: CODE });
+    const opened = run(["open", "--no-open"], { FAKE_CODE: CODE, FAKE_SIGNIN_CODE: SIGNIN });
+    expect(opened.code).toBe(0);
+    expect(opened.out).toContain(`AWESOMIC_SETUP_URL=http://localhost/install#code=${CODE}\n`);
+    expect(dockerLog()).not.toContain("--signin-code");
+  });
+
+  test("once claimed, prints a one-time sign-in link from the worker's code, at PUBLIC_APP_URL", () => {
+    run(["setup", "--no-open"], { FAKE_CODE: CODE });
+    writeFileSync(join(dir, "worker-engine/.env"), `${envText()}PUBLIC_APP_URL=https://studio.example.com/\n`);
+    const opened = run(["open", "--no-open"], { FAKE_CODE: "", FAKE_SIGNIN_CODE: SIGNIN });
+    expect(opened.code).toBe(0);
+    expect(opened.out).toContain(`AWESOMIC_SIGNIN_URL=https://studio.example.com/install#signin=${SIGNIN}\n`);
+    expect(opened.out).toContain("works once, for 10 minutes");
+    expect(dockerLog()).toContain("exec -T worker bun run scripts/create-admin.ts --signin-code\n");
+  });
+
+  test("passes the worker's refusal through and fails when no code comes back", () => {
+    run(["setup", "--no-open"], { FAKE_CODE: CODE });
+    const refused = run(["open", "--no-open"], { FAKE_CODE: "", FAKE_CREATE_EXIT: "1" });
+    expect(refused.code).toBe(1);
+    expect(refused.err).toContain("No owner account yet");
+    expect(refused.out).not.toContain("AWESOMIC_SIGNIN_URL");
+  });
+
+  test("refuses before setup has run", () => {
+    const early = run(["open"]);
+    expect(early.code).toBe(1);
+    expect(early.err).toContain("run ./awesomic setup");
   });
 });
 

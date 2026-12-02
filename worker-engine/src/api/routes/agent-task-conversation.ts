@@ -6,11 +6,13 @@ import {
   loadTaskConversationToolResultSeqs,
   orderKeyFromRow,
   parseTaskConversationIncludeAuthor,
+  parseTaskConversationIncludeProviderAuthAccount,
   parseTaskConversationIncludeProviderAuthFailure,
   parseTaskConversationIncludeResult,
   parseTaskConversationIncludeToolCalls,
   parseTaskConversationLimit,
   TASK_CONVERSATION_INCLUDE_AUTHOR_QUERY_PARAM,
+  TASK_CONVERSATION_INCLUDE_PROVIDER_AUTH_ACCOUNT_QUERY_PARAM,
   TASK_CONVERSATION_INCLUDE_PROVIDER_AUTH_FAILURE_QUERY_PARAM,
   TASK_CONVERSATION_INCLUDE_RESULT_QUERY_PARAM,
   TASK_CONVERSATION_INCLUDE_TOOL_CALLS_QUERY_PARAM,
@@ -70,6 +72,9 @@ export function createAgentTaskConversationHandler(pool: PgPool, deps: AgentTask
     const includeProviderAuthFailure = parseTaskConversationIncludeProviderAuthFailure(
       url.searchParams.getAll(TASK_CONVERSATION_INCLUDE_PROVIDER_AUTH_FAILURE_QUERY_PARAM),
     );
+    const includeProviderAuthAccount = parseTaskConversationIncludeProviderAuthAccount(
+      url.searchParams.getAll(TASK_CONVERSATION_INCLUDE_PROVIDER_AUTH_ACCOUNT_QUERY_PARAM),
+    );
 
     // Authorization is deliberately first: no session/message query or cursor
     // resolution may reveal anything about a task the caller cannot view.
@@ -105,7 +110,7 @@ export function createAgentTaskConversationHandler(pool: PgPool, deps: AgentTask
     const toolResultSeqs = await loadToolResultSeqs(pool, toolCallsWithoutResult(collectedRows));
     const collected = buildTaskConversationDisplayItems(
       collectedRows,
-      { includeAuthor, includeToolCalls, includeResult, includeProviderAuthFailure },
+      { includeAuthor, includeToolCalls, includeResult, includeProviderAuthFailure, includeProviderAuthAccount },
       toolResultSeqs,
     );
     const countedIndexes = collected.flatMap((entry, index) =>

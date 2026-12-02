@@ -48,6 +48,7 @@ import {
   listDirectoryNamesAt,
   openDirectoryPathAt,
   openEnumeratedDirectoryChildFd,
+  readFileAtBounded,
   readFileAtBoundedResult,
   statEnumeratedRegularFileAt,
   writeFileAt,
@@ -67,6 +68,7 @@ import {
 } from "./workspace-ignore-rules.ts";
 import {
   resolveWorkspacePlatformFilePath,
+  WORKSPACE_PLATFORM_MANIFEST_MAX_BYTES,
   WORKSPACE_PROVIDER_CAPABILITY_ROOTS,
   WORKSPACE_SEED_MANIFEST_FILE,
 } from "./workspace-platform-files.ts";
@@ -220,6 +222,18 @@ export function isIgnoredWorkspacePath(
 ): boolean {
   if (!relPath || relPath === ".") return true;
   return matchesWorkspaceIgnoreRules(relPath, projectIgnore, isDirectory);
+}
+
+/** True when the chat's seed manifest already records exactly these files. */
+function seedManifestUnchanged(contextFd: number, record: object): boolean {
+  try {
+    const existing = readFileAtBounded(contextFd, WORKSPACE_SEED_MANIFEST_FILE, WORKSPACE_PLATFORM_MANIFEST_MAX_BYTES);
+    if (!existing) return false;
+    const { seededAt, ...rest } = JSON.parse(existing.toString("utf-8")) as Record<string, unknown>;
+    return typeof seededAt === "string" && JSON.stringify(rest) === JSON.stringify(record);
+  } catch {
+    return false;
+  }
 }
 
 export function resolveTaskWorkspacePath(taskId: string, artifactsRoot?: string): string {
@@ -545,19 +559,19 @@ async function seedWorkspaceAt(
     if (externalContextFd !== null) closeSync(externalContextFd);
   }
 
-  const seedManifest = JSON.stringify(
-    {
-      seededAt: new Date().toISOString(),
-      ...(input.projectFilesTruncated ? { projectFilesTruncated: true } : {}),
-      files: provenance,
-    },
-    null,
-    2,
-  );
+  const seedRecord = {
+    ...(input.projectFilesTruncated ? { projectFilesTruncated: true } : {}),
+    files: provenance,
+  };
+  const seedManifest = JSON.stringify({ seededAt: new Date().toISOString(), ...seedRecord }, null, 2);
   if (input.chatContextRoot) {
     const contextFd = await openInitializedChatContextFd(cwdPath, input.chatContextRoot);
     try {
-      writeFileAt(contextFd, WORKSPACE_SEED_MANIFEST_FILE, seedManifest);
+      // The chat context rides the workspace push: an unchanged seed keeps its
+      // bytes (and first `seededAt`), so it is not sent to the sandbox again.
+      if (!seedManifestUnchanged(contextFd, seedRecord)) {
+        writeFileAt(contextFd, WORKSPACE_SEED_MANIFEST_FILE, seedManifest);
+      }
     } finally {
       closeSync(contextFd);
     }

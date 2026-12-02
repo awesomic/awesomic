@@ -27,6 +27,7 @@ import {
 import type { AnthropicLike, TitleHistoryMessage } from "@/agent/title-generator.ts";
 import type { PgPool } from "@/db/pool.ts";
 import { createLogger } from "@/shared/logger.ts";
+import { serverProviderKey } from "@/shared/server-provider-keys.ts";
 
 const log = createLogger("chat-recap");
 
@@ -92,7 +93,7 @@ export async function maybeRecordChatRecap(deps: RecapUpdaterDeps, input: RecapI
 }
 
 async function recordChatRecap(deps: RecapUpdaterDeps, input: RecapInput): Promise<string | null> {
-  if (!deps.client && !(deps.apiKey ?? process.env.ANTHROPIC_API_KEY)) return null;
+  if (!deps.client && !(deps.apiKey ?? serverProviderKey("anthropic"))) return null;
   const rows = await loadRootMessages(deps.pool, input.taskId);
   const replies = finalAgentReplies(rows);
   const target = replies.at(-1);

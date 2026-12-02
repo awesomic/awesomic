@@ -73,7 +73,14 @@ describe("runtime lifecycle facts are emitted where they become true", () => {
 
   test("refused turns gate Instant Read and runtime skill delivery", () => {
     expect(at("!preTurnErr &&\n        payload.instantReadCandidate === true")).toBeLessThan(
-      at("const instantRead = await runInstantReadFailOpen("),
+      at("instantReadTurn = instantReadRunner"),
+    );
+    // Instant Read runs beside the turn; a turn refused before its prompt never persists it.
+    expect(source).toContain("if (instantReadTurn && preTurnErr) await instantReadTurn.abandon();");
+    // Settled before the brokered-spend watch starts: only the try/finally around
+    // the attempt stops that watch, so a settlement throw after it would leak it.
+    expect(at("instantReadTurn.settleForProviderPrompt(")).toBeLessThan(
+      at("const brokeredSpendWatch = watchTurnBrokeredSpend("),
     );
     expect(source.replace(/\s+/g, " ")).toContain("preTurnErr ? null : await resolveRuntimeConfig(");
   });

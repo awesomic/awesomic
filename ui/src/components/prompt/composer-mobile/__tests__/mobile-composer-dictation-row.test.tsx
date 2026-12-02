@@ -73,7 +73,6 @@ async function mountLayout(dictationTakesRow: boolean) {
         }
         singleActionRow
         addButtonFirst
-        hideVoiceDeviceSelector
         dictationTakesRow={dictationTakesRow}
         minRowScale={0.6}
         onExpandForVoice={noop}

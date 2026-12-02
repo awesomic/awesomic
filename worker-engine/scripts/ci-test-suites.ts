@@ -493,6 +493,9 @@ export const CI_TEST_SUITES: readonly CiTestSuite[] = [
       // The Codex usage reader's refresh-token write fence runs against real rows.
       "src/integrations/__tests__/provider-remaining-usage.test.ts",
       "src/integrations/provider-subscription-store.integration.test.ts",
+      // The person's account order decides the account on every placement: root turns,
+      // sub-agent proxies, admission and Agent Settings' "In use" read the same real rows.
+      "src/queue/__tests__/provider-auth-order-gate.db.test.ts",
       "src/sandbox/proxy/__tests__/sandbox-llm-usage-recorder.test.ts",
     ],
   },
@@ -628,6 +631,9 @@ export const CI_TEST_SUITES: readonly CiTestSuite[] = [
       // hands the later one out first, and it must wait; on real rows the earlier turn could
       // never settle the chat after a newer user row.
       "src/queue/__tests__/earlier-turn-order.db.test.ts",
+      // Instant Read beside a running turn: the note's insert after lifecycle rows,
+      // into the slot the turn skipped, and never after a stop, over real rows.
+      "src/agent/__tests__/instant-read-persist.db.test.ts",
       // A runaway-capped chat holding another chat's post: the real reconciler, worker job
       // handler and terminal store must archive it once and stop re-queuing it, over real rows.
       "src/queue/__tests__/runaway-guard-owed-post-loop.db.test.ts",
@@ -727,6 +733,10 @@ export const CI_TEST_SUITES: readonly CiTestSuite[] = [
       // A person's thumbs up / down on a result card: one vote per person and reply, and both parents cascade.
       "src/db/migrations/482-agent-message-feedback.test.ts",
       "src/db/migrations/483-studio-spend-next-steps-source.test.ts",
+      // Server model keys outlive the admin who saved them (updated_by goes NULL); the sign-in
+      // ledger admits the one-time `./awesomic open` code as its own method.
+      "src/db/migrations/496-instance-provider-keys.test.ts",
+      "src/db/migrations/497-user-sign-ins-signin-code.test.ts",
       // A comment on a passage of a Markdown document: the quote columns and the CHECK keeping them apart from pins.
       "src/db/migrations/489-agent-task-comments-text-quote-anchor.test.ts",
       "src/browser-store/__tests__/store.db.test.ts",

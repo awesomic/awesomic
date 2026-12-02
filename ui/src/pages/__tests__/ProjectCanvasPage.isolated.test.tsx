@@ -75,6 +75,7 @@ mock.module("@/components/project/generated-file-tree", () => ({
   resolveFilesLocation: (location: unknown) => location,
 }));
 mock.module("@/components/project/floating-new-chat-composer", () => ({ FloatingNewChatComposer: nothing }));
+mock.module("@/components/prompt/chat-composer-style-scope", () => ({ ChatComposerStyleScope: passthrough }));
 let headerActionsProps: Record<string, unknown> | null = null;
 mock.module("@/components/project/ProjectHeaderActions", () => ({
   ProjectHeaderActions: (props: {

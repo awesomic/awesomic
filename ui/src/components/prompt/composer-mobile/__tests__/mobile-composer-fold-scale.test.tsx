@@ -69,7 +69,6 @@ test("folding the chat composer keeps the shrunk one-line row", async () => {
         }
         stopAction={<button type="button">Pause</button>}
         singleActionRow
-        hideVoiceDeviceSelector
         onExpandForVoice={noop}
         onSubmit={noop}
         onVoiceTranscript={noop}

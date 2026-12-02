@@ -48,8 +48,10 @@ describe("Connect in the open-source edition", () => {
         const path = join(dir, entry.name);
         if (entry.isDirectory()) walk(path);
         else if (/\.ts$/.test(entry.name) && !/\.test\.ts$/.test(entry.name)) {
-          // marketplaceTalentChatScopeSql is the shared chat-visibility predicate (projects/collaboration.ts).
-          const source = readFileSync(path, "utf8").replaceAll("marketplaceTalentChatScopeSql", "");
+          // The shared chat-visibility predicate and its owning module are core access rules.
+          const source = readFileSync(path, "utf8")
+            .replaceAll("externalTalentChatScopeSql", "")
+            .replaceAll("@/projects/external-talent-access.ts", "");
           if (/talent/i.test(source)) offenders.push(path.slice(root.length + 1));
         }
       }

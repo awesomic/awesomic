@@ -22,6 +22,7 @@ import { TeamNameWithPlanBadge } from "@/components/billing/team-plan/TeamPlanBu
 import { EnvironmentSwitcher } from "@/components/qr-login/EnvironmentSwitcher";
 import { useQrScan } from "@/hooks/use-qr-scan";
 import type { TeamPlansResult } from "@/hooks/use-team-plans";
+import { displayEmail, personLabel } from "@/lib/display-email";
 import { isNativeShell } from "../../lib/runtime-platform";
 import {
   Avatar,
@@ -127,14 +128,14 @@ export function MobileAccountDrawer(props: MobileAccountDrawerProps) {
           <div className="flex flex-row items-center gap-3 px-4 pb-2 pt-3 text-left">
             <Avatar className="size-10! shrink-0 rounded-full">
               {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
-              <AvatarFallback className="rounded-full text-sm">{initialsFor(user.name || user.email)}</AvatarFallback>
+              <AvatarFallback className="rounded-full text-sm">{initialsFor(personLabel(user))}</AvatarFallback>
             </Avatar>
             <div className="grid min-w-0 flex-1 text-left">
               <DrawerTitle className="truncate text-left text-sm font-medium">
                 {authUser?.name ?? user.name}
               </DrawerTitle>
               <DrawerDescription className="truncate text-left text-xs text-muted-foreground">
-                {authUser?.email ?? user.email}
+                {displayEmail(authUser?.email ?? user.email)}
               </DrawerDescription>
               {authUser?.teamName && <TeamNameWithPlanBadge teamName={authUser.teamName} />}
             </div>
@@ -142,7 +143,7 @@ export function MobileAccountDrawer(props: MobileAccountDrawerProps) {
           <div className="overflow-y-auto px-2 pb-2">
             <EnvironmentSwitcher
               title="Environments"
-              currentEmail={authUser?.email ?? user.email}
+              currentEmail={displayEmail(authUser?.email ?? user.email) ?? ""}
               className="mx-1 mb-2"
             />
             {isImpersonating && (

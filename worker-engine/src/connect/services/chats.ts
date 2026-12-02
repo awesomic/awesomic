@@ -8,7 +8,8 @@ import {
 } from "@/agent/task-conversation-query.ts";
 import type { PgPool } from "@/db/pool.ts";
 import { legacyTaskKindSql } from "@/projects/chat-access.ts";
-import { authorizeTaskAccess, marketplaceTalentChatScopeSql } from "@/projects/collaboration.ts";
+import { authorizeTaskAccess } from "@/projects/collaboration.ts";
+import { externalTalentChatScopeSql } from "@/projects/external-talent-access.ts";
 import {
   CONNECT_PAGE_DEFAULT,
   CONNECT_PAGE_MAX,
@@ -90,7 +91,7 @@ export class ChatsService {
               AND p.status = 'active'
               AND t.archived_at IS NULL
               AND (p.kind <> 'inbox' OR t.created_by = $2)
-              AND ${marketplaceTalentChatScopeSql("t", "$2::uuid")}
+              AND ${externalTalentChatScopeSql("t", "$2::uuid")}
               AND ($3::timestamptz IS NULL OR (t.updated_at, t.id) < ($3::timestamptz, $4::uuid))
          )
          UNION ALL

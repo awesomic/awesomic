@@ -1,4 +1,5 @@
 import { isRunnerRuntimeProvider, type RuntimeBackendKind } from "@/runtime/runtime-wire.ts";
+import { instanceDefaults } from "@/shared/instance-defaults.ts";
 
 export const PROVIDER_SUBSCRIPTION_ACCOUNTS_ENABLED_ENV = "PROVIDER_SUBSCRIPTION_ACCOUNTS_ENABLED";
 export const CLAUDE_SUBSCRIPTION_AUTH_ENABLED_ENV = "CLAUDE_SUBSCRIPTION_AUTH_ENABLED";
@@ -246,11 +247,26 @@ export type ProviderSubscriptionFlags = {
 
 type FeatureFlagEnv = Readonly<Record<string, string | undefined>>;
 
-export function providerSubscriptionFlags(env: FeatureFlagEnv = process.env): ProviderSubscriptionFlags {
+/** An explicit "true" or "false" wins; anything else (unset, "1", "TRUE") reads the instance default. */
+function explicitFlag(value: string | undefined, fallback: boolean): boolean {
+  if (value === "true") return true;
+  if (value === "false") return false;
+  return fallback;
+}
+
+/**
+ * Personal plan connect switches. Each reads its env var when set to exactly "true" or
+ * "false", else `instanceDefaults.providerSubscriptionsDefault`: off in Awesomic Production,
+ * on in the open-source edition so a self-hoster can connect their own plan with no config.
+ */
+export function providerSubscriptionFlags(
+  env: FeatureFlagEnv = process.env,
+  defaultEnabled: boolean = instanceDefaults.providerSubscriptionsDefault,
+): ProviderSubscriptionFlags {
   return {
-    accountsEnabled: env[PROVIDER_SUBSCRIPTION_ACCOUNTS_ENABLED_ENV] === "true",
-    claudeEnabled: env[CLAUDE_SUBSCRIPTION_AUTH_ENABLED_ENV] === "true",
-    codexEnabled: env[CODEX_SUBSCRIPTION_AUTH_ENABLED_ENV] === "true",
+    accountsEnabled: explicitFlag(env[PROVIDER_SUBSCRIPTION_ACCOUNTS_ENABLED_ENV], defaultEnabled),
+    claudeEnabled: explicitFlag(env[CLAUDE_SUBSCRIPTION_AUTH_ENABLED_ENV], defaultEnabled),
+    codexEnabled: explicitFlag(env[CODEX_SUBSCRIPTION_AUTH_ENABLED_ENV], defaultEnabled),
   };
 }
 

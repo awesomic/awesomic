@@ -52,6 +52,7 @@ import { ForbiddenError, WorkerError } from "@/shared/errors.ts";
 import { createLogger } from "@/shared/logger.ts";
 import { extractSessionCookieToken } from "../auth-cookies.ts";
 import { pathMatchesRoutePattern } from "../route-registry.ts";
+import { SIGNIN_CODE_PATH } from "../routes/auth-first-run.ts";
 import { EMAIL_CONFIRM_PATH } from "../routes/email-confirm-constants.ts";
 import { AD_CLICK_PATH, MARKETING_VISITOR_PATH } from "../routes/marketing-visitor.ts";
 import { NATIVE_LOGIN_EXCHANGE_PATH } from "../routes/native-login-exchange.ts";
@@ -78,6 +79,9 @@ const OTHER_PAGE_FETCH_SITES: ReadonlySet<string> = new Set(["same-site", "cross
 export const SESSION_ISSUING_PATHS: ReadonlySet<string> = new Set([
   "/auth/login",
   "/auth/register",
+  // First run: the setup link creates the owner and signs them in; `./awesomic open`'s code signs them back in.
+  "/auth/install",
+  SIGNIN_CODE_PATH,
   "/auth/verify-email",
   "/auth/password-reset/confirm",
   QR_LOGIN_COMPLETE_PATH,

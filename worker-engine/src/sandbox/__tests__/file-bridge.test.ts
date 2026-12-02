@@ -2567,6 +2567,157 @@ describe("pushWorkspaceToSandbox", () => {
     }
   }, 60_000);
 
+  // A CLI can write its own login store beside the chat's transcripts, with
+  // derived tokens the transcript scrub cannot recognise. The chat's next turn
+  // may belong to another editor, so neither direction may carry one, and the
+  // next sync removes what an earlier turn left on either side.
+  const PROVIDER_LOGIN_STORES = [
+    ".claude/.credentials.json",
+    ".codex/auth.json",
+    ".cursor/runtime-7f/auth.json",
+    ".opencode/xdg/data/opencode/auth.json",
+  ];
+
+  test("the context push carries no provider login store and removes the ones left on both sides", async () => {
+    const ws = await makeCanonicalBridgeWorkspace("bridge-context-login-store-push-");
+    const chatContextRoot = await publishTestChatContext(ws, "chat-a");
+    const sandboxRoot = await mkdtemp(join(tmpdir(), "bridge-context-login-store-push-sandbox-"));
+    const sandboxProjectRoot = join(sandboxRoot, "project");
+    const sandboxChatContextRoot = join(sandboxRoot, "context");
+    const sb = makeLocalSandbox();
+
+    try {
+      for (const rel of [...PROVIDER_LOGIN_STORES, ".claude/projects/-w/session.jsonl"]) {
+        await mkdir(dirname(join(chatContextRoot, rel)), { recursive: true });
+        await writeFile(join(chatContextRoot, rel), `host ${rel}`);
+      }
+      // What the previous turn's CLI left in the persistent sandbox.
+      for (const rel of PROVIDER_LOGIN_STORES) {
+        await mkdir(dirname(join(sandboxChatContextRoot, rel)), { recursive: true });
+        await writeFile(join(sandboxChatContextRoot, rel), `sandbox ${rel}`);
+      }
+
+      const pushed = await pushWorkspaceToSandbox(sb, ws, {
+        chatContextRoot,
+        sandboxProjectRoot,
+        sandboxChatContextRoot,
+      });
+
+      expect(await readFile(join(sandboxChatContextRoot, ".claude/projects/-w/session.jsonl"), "utf8")).toBe(
+        "host .claude/projects/-w/session.jsonl",
+      );
+      for (const rel of PROVIDER_LOGIN_STORES) {
+        expect({ rel, sandbox: existsSync(join(sandboxChatContextRoot, rel)) }).toEqual({ rel, sandbox: false });
+        expect({ rel, host: existsSync(join(chatContextRoot, rel)) }).toEqual({ rel, host: false });
+      }
+      expect(pushed.deletionBaseline?.chatContext.files.map((file) => file.path)).toEqual([
+        ".claude/projects/-w/session.jsonl",
+      ]);
+    } finally {
+      await rm(dirname(ws), { recursive: true, force: true });
+      await rm(sandboxRoot, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  test("a context push whose sandbox login-store cleanup fails is a context push failure", async () => {
+    const ws = await makeCanonicalBridgeWorkspace("bridge-context-login-store-fail-");
+    const chatContextRoot = await publishTestChatContext(ws, "chat-a");
+    const sb = makeMemSandbox();
+    sb.runCommand = async () => ({ exitCode: 1, stdout: "", stderr: "" });
+
+    try {
+      const pushed = pushWorkspaceToSandbox(sb, ws, {
+        chatContextRoot,
+        sandboxProjectRoot: "/vercel/sandbox/project",
+        sandboxChatContextRoot: "/vercel/sandbox/context",
+      });
+      // Admission rethrows only this class; any other push rejection is
+      // swallowed and the provider would still run.
+      await expect(pushed).rejects.toBeInstanceOf(WorkspaceBridgeContextIncompleteError);
+      await expect(pushed).rejects.toMatchObject({
+        diagnosis: { direction: "push", phase: "sandbox_context_write", reason: "sandbox_write_failed" },
+      });
+      expect(sb.fs.size).toBe(0);
+    } finally {
+      await rm(dirname(ws), { recursive: true, force: true });
+    }
+  });
+
+  test("a restore removes the login stores on both sides before the context lands", async () => {
+    const ws = await makeCanonicalBridgeWorkspace("bridge-context-login-store-restore-");
+    const chatContextRoot = await publishTestChatContext(ws, "chat-a");
+    const sandboxRoot = await mkdtemp(join(tmpdir(), "bridge-context-login-store-restore-sandbox-"));
+    const sandboxProjectRoot = join(sandboxRoot, "project");
+    const sandboxChatContextRoot = join(sandboxRoot, "context");
+    const sb = makeLocalSandbox();
+
+    try {
+      for (const rel of [...PROVIDER_LOGIN_STORES, ".claude/projects/-w/session.jsonl"]) {
+        await mkdir(dirname(join(chatContextRoot, rel)), { recursive: true });
+        await writeFile(join(chatContextRoot, rel), `host ${rel}`);
+      }
+      // A sandbox that comes back through restore is not proven fresh.
+      for (const rel of PROVIDER_LOGIN_STORES) {
+        await mkdir(dirname(join(sandboxChatContextRoot, rel)), { recursive: true });
+        await writeFile(join(sandboxChatContextRoot, rel), `sandbox ${rel}`);
+      }
+
+      const restored = await restorePersistentWorkspaceToSandbox(sb, ws, {
+        chatContextRoot,
+        sandboxProjectRoot,
+        sandboxChatContextRoot,
+      });
+
+      expect(restored.completion).toBe("completed");
+      expect(await readFile(join(sandboxChatContextRoot, ".claude/projects/-w/session.jsonl"), "utf8")).toBe(
+        "host .claude/projects/-w/session.jsonl",
+      );
+      for (const rel of PROVIDER_LOGIN_STORES) {
+        expect({ rel, sandbox: existsSync(join(sandboxChatContextRoot, rel)) }).toEqual({ rel, sandbox: false });
+        expect({ rel, host: existsSync(join(chatContextRoot, rel)) }).toEqual({ rel, host: false });
+      }
+    } finally {
+      await rm(dirname(ws), { recursive: true, force: true });
+      await rm(sandboxRoot, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  test("the context pull never brings a provider login store back to the host", async () => {
+    const ws = await makeCanonicalBridgeWorkspace("bridge-context-login-store-pull-");
+    const chatContextRoot = await publishTestChatContext(ws, "chat-a");
+    const sandboxRoot = await mkdtemp(join(tmpdir(), "bridge-context-login-store-pull-sandbox-"));
+    const sandboxProjectRoot = join(sandboxRoot, "project");
+    const sandboxChatContextRoot = join(sandboxRoot, "context");
+    const sb = makeLocalSandbox();
+    const kept = [".claude/projects/-w/session.jsonl", ".codex/sessions/rollout.jsonl", ".cursor/mcp.json"];
+
+    try {
+      await mkdir(sandboxProjectRoot, { recursive: true });
+      for (const rel of [...PROVIDER_LOGIN_STORES, ...kept]) {
+        await mkdir(dirname(join(sandboxChatContextRoot, rel)), { recursive: true });
+        await writeFile(join(sandboxChatContextRoot, rel), rel);
+      }
+
+      const pulled = await pullWorkspaceFromSandbox(sb, ws, {
+        chatContextRoot,
+        sandboxProjectRoot,
+        sandboxChatContextRoot,
+        allowHostDeletions: false,
+      });
+
+      // The sandbox find leaves the stores out, so the host predicate never sees
+      // a path it refuses, which would discard the whole context pull.
+      expect(Object.keys(pulled.skipped).filter((reason) => reason.startsWith("manifest"))).toEqual([]);
+      for (const rel of kept) expect(await readFile(join(chatContextRoot, rel), "utf8")).toBe(rel);
+      for (const rel of PROVIDER_LOGIN_STORES) {
+        expect({ rel, host: existsSync(join(chatContextRoot, rel)) }).toEqual({ rel, host: false });
+      }
+    } finally {
+      await rm(dirname(ws), { recursive: true, force: true });
+      await rm(sandboxRoot, { recursive: true, force: true });
+    }
+  }, 60_000);
+
   test("a push over one stage's file budget copies the rest in later stages and a no-op pull deletes nothing", async () => {
     const ws = await makeCanonicalBridgeWorkspace("bridge-over-cap-push-unchanged-");
     const paths = Array.from({ length: TEST_BRIDGE_MAX_FILES * 2 + 1 }, (_, index) =>
@@ -3181,6 +3332,63 @@ describe("pushWorkspaceToSandbox", () => {
     expect(incremental.skipped.digest_match).toBeUndefined();
     await expect(readFile(join(ws, WORKSPACE_PUSH_PROVENANCE_FILE))).rejects.toThrow();
   });
+
+  test("on a persistent sandbox a follow-up push of an unchanged chat sends no file", async () => {
+    const ws = await makeCanonicalBridgeWorkspace("bridge-follow-up-zero-");
+    const chatContextRoot = await publishTestChatContext(ws, "chat-a");
+    const sandboxRoot = await mkdtemp(join(tmpdir(), "bridge-follow-up-zero-sandbox-"));
+    const sandboxProjectRoot = join(sandboxRoot, "project");
+    const sandboxChatContextRoot = join(sandboxRoot, "context");
+    const sb = { ...makeLocalSandbox(), runtimeSessionId: "persistent-vm" };
+    // What the host rewrites into every chat context each turn (all providers'
+    // trees), beside real chat state.
+    const trees = {
+      ".claude/skills/brand/SKILL.md": "brand",
+      ".codex/skills/brand/SKILL.md": "brand",
+      ".codex/agents/researcher.toml": "role",
+      ".opencode/skills/brand/SKILL.md": "brand",
+    };
+    const refreshTrees = async () => {
+      for (const [rel, content] of Object.entries(trees)) {
+        await mkdir(dirname(join(chatContextRoot, rel)), { recursive: true });
+        await writeFile(join(chatContextRoot, rel), content);
+      }
+    };
+    const options = { chatContextRoot, sandboxProjectRoot, sandboxChatContextRoot };
+
+    try {
+      await writeFile(join(ws, "index.html"), "<h1>site</h1>");
+      await mkdir(join(chatContextRoot, ".claude/projects/-w"), { recursive: true });
+      await writeFile(join(chatContextRoot, ".claude/projects/-w/session.jsonl"), "turn 1");
+      await refreshTrees();
+
+      const first = await pushWorkspaceToSandbox(sb, ws, options);
+      // The capability seed, not the bridge, owns these trees in the sandbox:
+      // a Claude turn's seed keeps only Claude's.
+      for (const rel of Object.keys(trees)) {
+        expect({ rel, pushed: existsSync(join(sandboxChatContextRoot, rel)) }).toEqual({ rel, pushed: false });
+      }
+      await mkdir(join(sandboxChatContextRoot, ".claude/skills/brand"), { recursive: true });
+      await writeFile(join(sandboxChatContextRoot, ".claude/skills/brand/SKILL.md"), "brand");
+
+      const pulled = await pullWorkspaceFromSandbox(sb, ws, {
+        ...options,
+        allowHostDeletions: true,
+        pushDeletionBaseline: first.deletionBaseline,
+      });
+      expect(pulled.deleted).toBe(0);
+      await refreshTrees();
+      const followUp = await pushWorkspaceToSandbox(sb, ws, { ...options, incremental: true });
+
+      expect(followUp.count).toBe(0);
+      for (const [rel, content] of Object.entries(trees)) {
+        expect(await readFile(join(chatContextRoot, rel), "utf-8")).toBe(content);
+      }
+    } finally {
+      await rm(dirname(ws), { recursive: true, force: true });
+      await rm(sandboxRoot, { recursive: true, force: true });
+    }
+  }, 60_000);
 
   test("a task-mode push, pull, and warm follow-up push keep .git and node_modules on the host", async () => {
     const ws = await makeCanonicalBridgeWorkspace("bridge-task-mode-dot-dirs-");

@@ -99,7 +99,7 @@ describe.skipIf(!DB_AVAILABLE)("concurrent text saves on a project VM", () => {
       projectRole: "owner",
       projectVisibility: "private",
       projectDefaultAccess: "view",
-      marketplaceTalentOnly: false,
+      externalTalent: null,
     };
   }
 

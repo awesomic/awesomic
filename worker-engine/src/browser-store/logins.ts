@@ -9,7 +9,7 @@ import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import type { BrowserCookie, BrowserLoginForStart, BrowserLoginSummary } from "@/browser/service-contract.ts";
 import type { PgPool } from "@/db/pool.ts";
-import { marketplaceAssignmentGrantSql, teamMembershipSql } from "@/projects/collaboration.ts";
+import { externalTalentOnlySql } from "@/projects/external-talent-access.ts";
 import type { BrowserLoginScope } from "@/shared/browser-contract.ts";
 import { WorkerError } from "@/shared/errors.ts";
 import { createLogger } from "@/shared/logger.ts";
@@ -417,17 +417,6 @@ export function selectLoginsForStart(
   return kept;
 }
 
-/**
- * The person reaches the project only through the Marketplace grant (a Human task's
- * primary talent): logins other members share with the project never reach them.
- */
-function marketplaceGrantOnlySql(projectIdSql: string, userIdSql: string): string {
-  return `(
-    NOT ${teamMembershipSql(`(SELECT grant_project.team_id FROM projects grant_project WHERE grant_project.id = ${projectIdSql})`, userIdSql)}
-    AND ${marketplaceAssignmentGrantSql(projectIdSql, userIdSql)}
-  )`;
-}
-
 /** Of `userIds`, the people a login shared with this project may be pushed to. */
 export async function sharedLoginRecipients(
   db: Db,
@@ -437,7 +426,7 @@ export async function sharedLoginRecipients(
   const result = await db.query<{ user_id: string }>(
     `SELECT recipient.user_id::text AS user_id
        FROM unnest($2::uuid[]) AS recipient(user_id)
-      WHERE NOT ${marketplaceGrantOnlySql("$1::uuid", "recipient.user_id")}`,
+      WHERE NOT ${externalTalentOnlySql("$1::uuid", "recipient.user_id")}`,
     [input.projectId, [...input.userIds]],
   );
   return result.rows.map((row) => row.user_id);
@@ -460,7 +449,7 @@ export async function loadLoginsForStart(
     `SELECT id::text, scope_type, scope_id::text, owner_user_id::text, site, cookie_count,
             octet_length(value_ciphertext) AS value_bytes, updated_at
        FROM browser_logins
-      WHERE (scope_type = 'project' AND scope_id = $1 AND NOT ${marketplaceGrantOnlySql("$1::uuid", "$2::uuid")})
+      WHERE (scope_type = 'project' AND scope_id = $1 AND NOT ${externalTalentOnlySql("$1::uuid", "$2::uuid")})
          OR (scope_type = 'user' AND scope_id = $2 AND owner_user_id = $2)`,
     [input.projectId, input.userId],
   );

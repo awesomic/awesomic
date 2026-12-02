@@ -16,6 +16,7 @@ import {
 } from "@/components/ui";
 import { cn } from "@/components/ui/cn";
 import { INLINE_RENAME_INPUT_CLASS, useInlineRename } from "@/hooks/use-inline-rename";
+import { personLabel } from "@/lib/display-email";
 import { selectPrimaryTaskArtifactPreview, type TaskArtifactPreview } from "@/lib/task-artifact-preview";
 import { FavoriteStarButton, TOUCH_ACTION_BUTTON_CLASSNAME } from "./FavoriteStarButton";
 import { ArtifactPreviewFrame, formatRelativeDate, useResolvedArtifactPreviewUrl } from "./GenerationCard";
@@ -86,7 +87,9 @@ export function ProjectRow({
 
   const people =
     collaborators.length === 1
-      ? (collaborators[0]?.name ?? collaborators[0]?.email ?? "1 person")
+      ? collaborators[0]
+        ? personLabel(collaborators[0], "1 person")
+        : "1 person"
       : `${collaborators.length} people`;
   const avatars =
     visibleAvatars.length > 0 ? (
@@ -95,7 +98,7 @@ export function ProjectRow({
           <Avatar key={person.userId} size="sm" className="size-6 rounded-full phone:size-5">
             {person.avatarUrl && <AvatarImage src={person.avatarUrl} alt="" />}
             <AvatarFallback className="rounded-full text-xs leading-none">
-              {initialsFor(person.name ?? person.email)}
+              {initialsFor(personLabel(person, "Teammate"))}
             </AvatarFallback>
           </Avatar>
         ))}

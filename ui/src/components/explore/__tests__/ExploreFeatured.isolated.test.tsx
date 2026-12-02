@@ -93,6 +93,7 @@ mock.module("@/components/ui", () => ({
   Skeleton: () => <div />,
 }));
 mock.module("../ExploreEmpty", () => ({ ExploreEmpty: () => <div data-empty /> }));
+mock.module("@/components/awesomic/AwesomicUnlock", () => ({ AwesomicUnlock: () => null }));
 mock.module("../ExploreRow", () => ({
   ExploreRow: ({ title, media, onUse }: { title: string; media: React.ReactNode; onUse: () => void }) => (
     <li data-featured-row>

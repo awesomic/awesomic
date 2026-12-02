@@ -37,6 +37,7 @@ import { MobileBottomBackButton } from "@/components/ui/mobile-bottom-back-butto
 import { useMacTrafficLightClearanceVars } from "@/hooks/use-mac-traffic-light-clearance";
 import { streamedMediaKind } from "@/lib/audio-preview";
 import { isMarkdownProjectFile } from "@/lib/canvas-layout";
+import { displayEmail } from "@/lib/display-email";
 import { isMonacoTextFile, isPdfProjectFile } from "@/lib/file-text-preview";
 import { isStoredFontFile } from "@/lib/font-preview";
 import { resolveGeneratedArtifactFullPreviewTarget } from "@/lib/generated-artifact-url";
@@ -643,9 +644,9 @@ function GenerationDetails({
   const taskLabel = generation?.title ?? generation?.brief ?? file.sourceTaskTitle ?? file.sourceTaskBrief ?? null;
   const creator =
     generation?.creatorName ??
-    generation?.creatorEmail ??
+    displayEmail(generation?.creatorEmail) ??
     file.sourceTaskCreatedByName ??
-    file.sourceTaskCreatedByEmail;
+    displayEmail(file.sourceTaskCreatedByEmail);
   const latestRunId = generation?.latestRunId ?? runs[0]?.id ?? null;
   const taskId = generation?.taskId ?? file.sourceTaskId ?? null;
 

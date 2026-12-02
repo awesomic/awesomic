@@ -1,4 +1,4 @@
-import { ArrowRight, ArrowUp, Mic } from "lucide-react";
+import { ArrowUp, Mic } from "lucide-react";
 import { memo, type ReactElement, type ReactNode, type RefObject, useRef } from "react";
 import type { PromptComposerEditorHandle } from "@/components/prompt/PromptComposerEditor";
 import type { PromptDocumentSelection } from "@/components/prompt/prompt-document";
@@ -12,9 +12,6 @@ import { useFitRowScale } from "./use-fit-row-scale";
 const WIDE_PHONE_SEND_PILL_CLASS =
   "phone-wide:w-auto! phone-wide:px-4! phone-landscape-wide:w-auto! phone-landscape-wide:px-4!";
 const WIDE_PHONE_SEND_LABEL_CLASS = "phone-wide:not-sr-only phone-landscape-wide:not-sr-only";
-
-/** A chat sends forward (→); the new-chat composer sends up (↑), as Explore's inline composer does. */
-const SEND_ICON = { right: ArrowRight, up: ArrowUp } as const;
 
 export interface MobileComposerLayoutProps {
   collapsed: boolean;
@@ -39,10 +36,6 @@ export interface MobileComposerLayoutProps {
    * queue a follow-up and has to stay on screen next to Pause.
    */
   stopAction?: ReactNode;
-  /** The outer new-chat host hides device selection; chat keeps it available. */
-  hideVoiceDeviceSelector?: boolean;
-  /** A chat enlarges its microphone menu; the new-chat host keeps the default. */
-  voiceMenuSize?: "default" | "lg";
   /** A host may supply contextual copy; task and chat composers both use Send. */
   submitLabel?: string;
   submitAriaLabel?: string;
@@ -60,14 +53,19 @@ export interface MobileComposerLayoutProps {
   /** How far the single row may shrink to stay on one line (see `useFitRowScale`). */
   minRowScale?: number;
   /**
+   * The least width the single row is measured at, in rem (0: its own width). A chat's row is shorter
+   * than the new-chat row; fitted on that row's track (`newChatRowTrackRem`) it scales as the new-chat
+   * row does on the same phone, so the two composers' controls read the same size. The new-chat row
+   * keeps its own measured width.
+   */
+  rowTrackRem?: number;
+  /**
    * In the single row, dictation takes the row in place: Add, the pickers, the mic and Send step aside
    * for cancel, the live waveform with its timer, and a round confirm, at the row's fitted scale, so the
    * composer keeps its height and the prompt stays readable above. The new-chat composer opts in; a
    * chat keeps its pickers and Pause on screen while dictating.
    */
   dictationTakesRow?: boolean;
-  /** Arrow drawn in the round Send of the single row. */
-  sendIcon?: keyof typeof SEND_ICON;
   onExpandForVoice: () => void;
   onSubmit: () => void;
   onVoiceTranscript: (transcript: string, selection: PromptDocumentSelection) => void;
@@ -99,15 +97,13 @@ export const MobileComposerLayout = memo(function MobileComposerLayout({
   addDrawer,
   settingsRow,
   stopAction,
-  hideVoiceDeviceSelector = false,
-  voiceMenuSize = "default",
   submitLabel = "Send",
   submitAriaLabel = "Send prompt",
   singleActionRow = false,
   addButtonFirst = false,
   minRowScale,
+  rowTrackRem = 0,
   dictationTakesRow = false,
-  sendIcon = "right",
   onExpandForVoice,
   onSubmit,
   onVoiceTranscript,
@@ -116,7 +112,6 @@ export const MobileComposerLayout = memo(function MobileComposerLayout({
   onVoiceAutoStartConsumed,
   onVoiceError,
 }: MobileComposerLayoutProps): ReactElement {
-  const SendIcon = SEND_ICON[sendIcon];
   const pickerFrameRef = useRef<HTMLDivElement>(null);
   const pickerRowRef = useRef<HTMLDivElement>(null);
   // The chat's single row holds every picker and action; on the narrowest
@@ -134,6 +129,7 @@ export const MobileComposerLayout = memo(function MobileComposerLayout({
     singleActionRow && (!voiceBusy || recordingRow),
     minRowScale,
     dictatingInRow,
+    rowTrackRem,
   );
   const actions = (
     <>
@@ -147,8 +143,8 @@ export const MobileComposerLayout = memo(function MobileComposerLayout({
         disabled={submitting || disabled}
         autoStart={pendingVoiceStart}
         onAutoStartConsumed={onVoiceAutoStartConsumed}
-        hideDeviceSelector={hideVoiceDeviceSelector}
-        menuSize={voiceMenuSize}
+        // Neither phone row offers a microphone chooser beside the mic.
+        hideDeviceSelector
         recordingBar={recordingRow}
       />
       {stopAction}
@@ -189,7 +185,8 @@ export const MobileComposerLayout = memo(function MobileComposerLayout({
           {submitting ? (
             <span className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
           ) : (
-            <SendIcon className="size-4" />
+            // Both phone composers send up (↑), as Explore's inline composer does.
+            <ArrowUp className="size-4" />
           )}
         </Button>
       )}

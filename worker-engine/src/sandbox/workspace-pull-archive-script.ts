@@ -1,5 +1,9 @@
+import { PROVIDER_CREDENTIAL_STORE_FIND_PRIMARY } from "../agent/providers/provider-credential-stores.ts";
 import { PROVIDER_STATE_SCRATCH_ROOTS } from "../agent/providers/provider-state-paths.ts";
-import { WORKSPACE_PUSH_PROVENANCE_FILE } from "../agent/workspace-platform-files.ts";
+import {
+  WORKSPACE_PROVIDER_CAPABILITY_ROOTS,
+  WORKSPACE_PUSH_PROVENANCE_FILE,
+} from "../agent/workspace-platform-files.ts";
 import {
   MAX_BRIDGE_DIRECTORIES,
   MAX_BRIDGE_FILE_BYTES,
@@ -148,6 +152,11 @@ with tarfile.open(archive_path, "w", format=tarfile.GNU_FORMAT) as tar:
 const WORKSPACE_PULL_TAR_SHELL_ARG = `'${WORKSPACE_PULL_TAR_SCRIPT}'`;
 
 const PROVIDER_STATE_SCRATCH_PRUNE = PROVIDER_STATE_SCRATCH_ROOTS.map((root) => `-o -path "./${root}"`).join(" ");
+/** The capability seed owns these trees in a chat context; the pull never lists them, folder or file. */
+const PROVIDER_CAPABILITY_PRUNE = WORKSPACE_PROVIDER_CAPABILITY_ROOTS.map((root) => `-o -path "./${root}"`).join(" ");
+const PROVIDER_CAPABILITY_FILE_EXCLUSIONS = WORKSPACE_PROVIDER_CAPABILITY_ROOTS.map(
+  (root) => `! -path "./${root}" ! -path "./${root}/*"`,
+).join(" ");
 
 export const WORKSPACE_PULL_ARCHIVE_SCRIPT = `
 set -u
@@ -253,12 +262,14 @@ case "$root_kind" in
     } | LC_ALL=C sort -zu > "$directories" || exit 1 ;;
   chat_context)
     find . -mindepth 1 \
-      \\( -type d \\( -name 'node_modules' ${PROVIDER_STATE_SCRATCH_PRUNE} \\) -prune \\) -o \
+      \\( -type d \\( -name 'node_modules' ${PROVIDER_STATE_SCRATCH_PRUNE} ${PROVIDER_CAPABILITY_PRUNE} \\) -prune \\) -o \
       \\( -type f ! -path "./$scan" ! -path "./$list" ! -path "./$archive" \
          ! -path "./$directories" ! -path "./$manifest" \
          ! -path "./$metadata_sizes" ! -path "./$metadata_hashes" \
          ! -path "./$baseline" ! -path "./$pagination" \
          ! -path "./${WORKSPACE_PUSH_PROVENANCE_FILE}" \
+         ! ${PROVIDER_CREDENTIAL_STORE_FIND_PRIMARY} \
+         ${PROVIDER_CAPABILITY_FILE_EXCLUSIONS} \
          ! -name 'node_modules' -print0 \\) ;;
   *) exit 1 ;;
 esac | LC_ALL=C sort -zu > "$scan" || exit 1

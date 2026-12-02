@@ -15,18 +15,12 @@ import {
   visibleComposerAddButton,
 } from "./mobile-composer-surface";
 
-// `ghost`: a bare icon, as in a chat's row. `ringed`: a soft filled circle while the
-// composer is open, as in the phone's new-chat row; the collapsed pill keeps it bare.
-// `!` because Mira's unlayered button radius outranks a plain utility.
-const addButtonVariants = cva("h-9 min-h-9 w-9 min-w-9 shrink-0", {
+// A soft filled circle while the composer is open, as both phone rows (new chat and chat) draw it;
+// the collapsed pill keeps it bare. `!` because Mira's unlayered button radius outranks a plain utility.
+const addButtonVariants = cva("h-9 min-h-9 w-9 min-w-9 shrink-0 rounded-full!", {
   variants: {
-    look: { ghost: "rounded-md", ringed: "rounded-full!" },
-    expanded: { true: "", false: "" },
+    expanded: { true: "border-transparent", false: "" },
   },
-  compoundVariants: [
-    { look: "ghost", expanded: true, className: "-ml-1.5" },
-    { look: "ringed", expanded: true, className: "border-transparent" },
-  ],
 });
 
 /**
@@ -39,26 +33,24 @@ export const MobileComposerAddButton = memo(function MobileComposerAddButton({
   busy,
   disabled,
   expanded,
-  look = "ghost",
   onOpen,
 }: {
   busy: boolean;
   disabled: boolean;
   expanded: boolean;
-  look?: "ghost" | "ringed";
   onOpen: () => void;
 }): ReactElement {
   return (
     <Button
       type="button"
-      variant={look === "ringed" && expanded ? "secondary" : "ghost"}
+      variant={expanded ? "secondary" : "ghost"}
       size="icon-sm"
       onClick={onOpen}
       disabled={disabled}
       aria-label="Add attachment"
       data-composer-icon-action
       {...{ [MOBILE_COMPOSER_ADD_ATTR]: "" }}
-      className={addButtonVariants({ look, expanded })}
+      className={addButtonVariants({ expanded })}
     >
       {busy ? (
         <span className="size-4 animate-spin rounded-full border-2 border-text-secondary border-t-transparent" />

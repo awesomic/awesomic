@@ -1,21 +1,22 @@
 // worker-engine/src/sandbox/capabilities-seed.ts
 //
-// One-time seed of provider capability trees (skills / generated agents) into
-// a remote sandbox. The per-turn workspace push (file-bridge.ts) intentionally
-// drops every dot-path, so the trees installWorkspaceCapabilities materializes
-// on the HOST (.claude/skills, .codex/skills + .codex/agents,
-// .opencode/skills) never reach a Vercel microVM / DO droplet through it —
-// without them, skill-driven apps (e.g. Video Studio's remotion-video skill)
-// cannot work in remote runtimes.
+// The provider capability trees (skills / generated agents) in a remote
+// sandbox belong to this seed alone. The host rewrites them in every chat
+// context each turn (installWorkspaceCapabilities), and the workspace bridge
+// never carries them in either direction (`isWorkspacePullPathSafe`), so a
+// push does not resend them and a pull never deletes or re-adds them.
 //
-// Static capability files are digest-gated so they do NOT ride the
-// non-incremental per-turn push. The actor-authorized saved-skill catalog is
-// different: it is exact-replaced every turn so a warm sandbox cannot retain
-// a revoked private handbook or trust an agent-writable digest marker.
+// Each turn first lists what the sandbox holds under every capability root,
+// with a content digest per file. When that is exactly the active provider's
+// expected tree (and the actor's saved-skill catalog when included), the seed
+// writes nothing. Otherwise it clears the active trees, another provider's
+// trees only when the sandbox still holds them (a provider switch), and every
+// saved-skill catalog, then writes the active tree again. The digest marker is
+// still written for compatibility but never trusted: the provider can change
+// both the files and the marker during a turn.
 //
-// Push-only by design: the pull path keeps ignoring all dot-paths (the #729
-// hardening posture), so nothing a sandboxed agent writes into these trees —
-// or into the marker — ever comes back to the host.
+// Push-only by design: nothing a sandboxed agent writes into these trees ever
+// comes back to the host.
 
 import { createHash } from "node:crypto";
 import { closeSync } from "node:fs";
@@ -89,10 +90,10 @@ interface SeedFile {
 }
 
 /**
- * The seed outcome for a turn that runs no classic capability seed — an
- * engine=thin turn has no admission trees to push: thin Claude seeds its own
- * expert-skills tree at provider-run time (see `thin-skills-seed.ts`), and thin
- * Codex reads the chat context's `.codex/skills` that the context push carries.
+ * The seed outcome for a turn that runs no classic capability seed: thin Claude
+ * seeds its own expert-skills tree at provider-run time (see
+ * `thin-skills-seed.ts`). Thin Codex runs this seed like a classic turn, since
+ * the workspace bridge never carries the capability trees.
  * `staticCapabilitiesComplete: true` because there is nothing to confine here;
  * the thin seed fails closed on its own if the expert tree does not land.
  */
@@ -392,6 +393,92 @@ export async function clearSandboxCapabilityTrees(
 }
 
 /**
+ * Lists everything below the capability roots of a seed destination (`$1`, then
+ * the roots): `<sha256>  <path>` for each regular file and `x  <path>` for any
+ * other non-folder entry or a root that is not a real folder, NUL-separated.
+ * `find -P` follows no link.
+ */
+/**
+ * Lists the capability roots under the destination root: `<sha256>  <path>\0` per
+ * regular file, `x  <path>\0` for anything else. Bounded like the host
+ * collector: more entries than `MAX_CAPABILITY_SEED_SCANNED_ENTRIES` print one
+ * `x` record and stop before any hashing, and a file larger than
+ * `MAX_BRIDGE_FILE_BYTES` (which the host never seeds) is `x`, never read. Any
+ * `x` is a mismatch, so the seed clears and rewrites.
+ */
+export const LIST_SANDBOX_CAPABILITY_FILES_SCRIPT = `set -u
+[ -d "$1" ] || exit 0
+cd -- "$1" || exit 3
+max_entries=$2
+max_bytes=$3
+shift 3
+entries=0
+for root do
+  [ -d "$root" ] && [ ! -L "$root" ] || continue
+  n=$(find -P "$root" -print | wc -l) || exit 1
+  entries=$((entries + n))
+done
+if [ "$entries" -gt "$max_entries" ]; then printf 'x  %s\\0' "entry-limit"; exit 0; fi
+for root do
+  if [ -L "$root" ] || { [ -e "$root" ] && [ ! -d "$root" ]; }; then printf 'x  %s\\0' "$root"; continue; fi
+  [ -d "$root" ] || continue
+  find -P "$root" -type f ! -size +"$max_bytes"c -exec sha256sum -z -- {} + || exit 1
+  find -P "$root" -type f -size +"$max_bytes"c -exec printf 'x  %s\\0' {} + || exit 1
+  find -P "$root" ! -type d ! -type f -exec printf 'x  %s\\0' {} + || exit 1
+done`;
+
+/** Bounded like a seed write: a sandbox that cannot list its few capability files in time gets a fresh seed. */
+const LIST_SANDBOX_CAPABILITY_FILES_TIMEOUT_MS = 20_000;
+
+const NOT_A_REGULAR_FILE = "x";
+
+/** Every capability file the sandbox holds, by path: its sha256, or `x` when it is not a regular file. */
+async function listSandboxCapabilityFiles(
+  sb: SandboxHandle,
+  destinationRoot: string,
+): Promise<Map<string, string> | null> {
+  try {
+    const result = await sb.runCommand(
+      "sh",
+      [
+        "-c",
+        LIST_SANDBOX_CAPABILITY_FILES_SCRIPT,
+        "studio-capability-list",
+        destinationRoot,
+        String(MAX_CAPABILITY_SEED_SCANNED_ENTRIES),
+        String(MAX_BRIDGE_FILE_BYTES),
+        ...allCapabilityRelativeRoots(),
+      ],
+      {
+        cwd: sb.workspaceRoot,
+        timeoutMs: LIST_SANDBOX_CAPABILITY_FILES_TIMEOUT_MS,
+        trustedControlPlane: "file-bridge",
+      },
+    );
+    if (result.exitCode !== 0) return null;
+    const listed = new Map<string, string>();
+    for (const record of result.stdout.split("\0")) {
+      if (!record) continue;
+      const separator = record.indexOf("  ");
+      if (separator <= 0) return null;
+      const digest = record.slice(0, separator);
+      const path = record.slice(separator + 2);
+      if (digest !== NOT_A_REGULAR_FILE && !/^[a-f0-9]{64}$/.test(digest)) return null;
+      listed.set(path, digest);
+    }
+    return listed;
+  } catch {
+    return null;
+  }
+}
+
+/** The sandbox holds exactly the expected files, byte for byte, and nothing else under any capability root. */
+function sandboxCapabilitiesMatch(listed: ReadonlyMap<string, string>, expected: readonly SeedFile[]): boolean {
+  if (listed.size !== expected.length) return false;
+  return expected.every((file) => listed.get(file.rel) === createHash("sha256").update(file.content).digest("hex"));
+}
+
+/**
  * Mirror the session provider's capability tree(s) from the host workspace
  * into the sandbox at the same absolute paths as an exact per-turn projection.
  *
@@ -411,24 +498,6 @@ export async function seedSandboxCapabilities(
   const capabilityRoot = chatContextRoot ?? workspaceDir;
   const destinationRoot = sandboxCapabilityRoot ?? capabilityRoot;
   const markerPath = join(destinationRoot, SANDBOX_CAPABILITIES_DIGEST_FILE);
-  const existingMarker = sb.readFile(markerPath).catch(() => null);
-  // Clear every provider copy before touching host state. Provider switches
-  // share a persistent task sandbox, so a current Claude turn must also remove
-  // stale Codex/OpenCode catalog bytes from a prior actor.
-  await clearSandboxSavedSkillCatalog(sb, destinationRoot);
-  // Provider trees share one persistent task sandbox. Remove every inactive
-  // provider root on every turn so switching providers cannot retain private
-  // or stale capability bytes in a tree the current turn does not reseed.
-  const [inactiveCleared, activeCleared] = await Promise.allSettled([
-    clearSandboxCapabilityTrees(sb, destinationRoot, inactiveCapabilityRelativeRoots(provider)),
-    clearSandboxCapabilityTrees(sb, destinationRoot, PROVIDER_CAPABILITY_TREES[provider]),
-  ]);
-  if (inactiveCleared.status === "rejected") {
-    throw inactiveCleared.reason;
-  }
-  if (activeCleared.status === "rejected") {
-    throw activeCleared.reason;
-  }
   const skipped: Record<string, number> = {};
   const files: SeedFile[] = [];
   const contextFd = chatContextRoot ? await openInitializedChatContextFd(workspaceDir, chatContextRoot) : null;
@@ -444,6 +513,46 @@ export async function seedSandboxCapabilities(
     if (contextFd !== null) closeSync(contextFd);
   }
   files.sort((a, b) => (a.rel < b.rel ? -1 : a.rel > b.rel ? 1 : 0));
+  const activeCatalogRoots = activeSavedSkillCatalogRelativeRoots(provider);
+  const catalogFiles = files.filter((file) => activeCatalogRoots.some((root) => file.rel.startsWith(`${root}/`)));
+
+  // The sandbox's own bytes, never an agent-writable marker, decide the skip: a
+  // tree the provider changed, a file it added, or another provider's tree left
+  // by a provider switch all fail the comparison and take the full seed.
+  const inSandbox = Object.keys(skipped).length === 0 ? await listSandboxCapabilityFiles(sb, destinationRoot) : null;
+  if (inSandbox && sandboxCapabilitiesMatch(inSandbox, files)) {
+    const savedSkillCatalogDelivered = includeSavedSkillCatalog && catalogFiles.length > 0;
+    return {
+      seeded: false,
+      count: 0,
+      bytes: 0,
+      skipped,
+      staticCapabilitiesComplete: true,
+      savedSkillCatalogDelivered,
+      savedSkillCatalogFileCount: savedSkillCatalogDelivered ? catalogFiles.length : 0,
+    };
+  }
+  const existingMarker = sb.readFile(markerPath).catch(() => null);
+  // Clear every provider copy before writing. Provider switches share a
+  // persistent task sandbox, so a current Claude turn must also remove stale
+  // Codex/OpenCode catalog bytes from a prior actor.
+  await clearSandboxSavedSkillCatalog(sb, destinationRoot);
+  // Another provider's tree is removed when the sandbox still holds one (a
+  // provider switch), so this turn cannot retain private or stale capability
+  // bytes in a tree it does not reseed. An unreadable listing clears them all.
+  const inactiveRoots = inactiveCapabilityRelativeRoots(provider).filter(
+    (root) => !inSandbox || [...inSandbox.keys()].some((path) => path === root || path.startsWith(`${root}/`)),
+  );
+  const [inactiveCleared, activeCleared] = await Promise.allSettled([
+    clearSandboxCapabilityTrees(sb, destinationRoot, inactiveRoots),
+    clearSandboxCapabilityTrees(sb, destinationRoot, PROVIDER_CAPABILITY_TREES[provider]),
+  ]);
+  if (inactiveCleared.status === "rejected") {
+    throw inactiveCleared.reason;
+  }
+  if (activeCleared.status === "rejected") {
+    throw activeCleared.reason;
+  }
 
   if (Object.keys(skipped).length > 0) {
     return {
@@ -457,8 +566,6 @@ export async function seedSandboxCapabilities(
     };
   }
 
-  const activeCatalogRoots = activeSavedSkillCatalogRelativeRoots(provider);
-  const catalogFiles = files.filter((file) => activeCatalogRoots.some((root) => file.rel.startsWith(`${root}/`)));
   const staticFiles = files.filter((file) => !isSavedSkillCatalogPath(file.rel));
   const digest = computeSeedDigest(staticFiles);
   const versionedDigest = `${SANDBOX_CAPABILITIES_DIGEST_VERSION}:${provider}:${digest}`;

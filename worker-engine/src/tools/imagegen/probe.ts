@@ -1,5 +1,6 @@
 import { DEFAULT_IMAGE_GEN_MODEL } from "@/shared/config.ts";
 import { createLogger } from "@/shared/logger.ts";
+import { serverProviderKey } from "@/shared/server-provider-keys.ts";
 import { resolveImageModelRequestSpec } from "./openrouter-client.ts";
 import { buildImagesApiRequest, OPENROUTER_IMAGES_PATH, parseImagesApiResponse } from "./openrouter-images-api.ts";
 
@@ -175,7 +176,7 @@ export async function runImageModelProbe(
   fetchImpl?: FetchLike,
   probe: ProbeRunner = probeImageModel,
 ): Promise<ProbeResult> {
-  const apiKey = env.OPENROUTER_API_KEY ?? "";
+  const apiKey = serverProviderKey("openrouter", env) ?? "";
   const model = env.IMAGE_GEN_MODEL ?? DEFAULT_IMAGE_GEN_MODEL;
   const enforcement = resolveProbeEnforcement(env);
   const timeoutMs = resolveProbeTimeoutMs(enforcement);
@@ -186,7 +187,7 @@ export async function runImageModelProbe(
   }
 
   if (!apiKey) {
-    log.warn("imagegen probe skipped — OPENROUTER_API_KEY missing", { model });
+    log.warn("imagegen probe skipped — no OpenRouter key configured", { model });
     return { ok: true, model, durationMs: 0, enforcement, reason: "skipped: no api key configured" };
   }
 

@@ -20,7 +20,8 @@ import {
 } from "@/api/middleware/project-access.ts";
 import { jsonResponse } from "@/api/utils.ts";
 import type { PgPool } from "@/db/pool.ts";
-import { authorizeTaskAccess, marketplaceTalentChatScopeSql } from "@/projects/collaboration.ts";
+import { authorizeTaskAccess } from "@/projects/collaboration.ts";
+import { externalTalentChatScopeSql } from "@/projects/external-talent-access.ts";
 import { ValidationError } from "@/shared/errors.ts";
 
 // ────────────────────────────────────────────────────────────────────
@@ -93,7 +94,7 @@ function talentVisibleMessageSql(messageSql: string, userIdSql: string): string 
   return `(${messageSql}.author_id = ${userIdSql} OR EXISTS (
     SELECT 1 FROM tasks message_task
      WHERE message_task.id = ${messageSql}.task_id
-       AND ${marketplaceTalentChatScopeSql("message_task", userIdSql)}
+       AND ${externalTalentChatScopeSql("message_task", userIdSql)}
   ))`;
 }
 
@@ -127,7 +128,7 @@ export function createMessagesRoutes(pool: PgPool) {
     // A talent on the Marketplace grant alone reads only their own messages and the ones
     // about their task's chats: a message names the chat whose first prompt it carries.
     let talentClause = "";
-    if (ctx.marketplaceTalentOnly) {
+    if (ctx.externalTalent !== null) {
       params.push(ctx.userId);
       talentClause = ` AND ${talentVisibleMessageSql("project_messages", `$${params.length}::uuid`)}`;
     }
@@ -173,7 +174,7 @@ export function createMessagesRoutes(pool: PgPool) {
         throw new ValidationError("task_id must belong to this project");
       }
       if (
-        ctx.marketplaceTalentOnly &&
+        ctx.externalTalent !== null &&
         !(await authorizeTaskAccess(
           pool,
           { id: taskId, createdBy: null, teamId: null, projectId: ctx.projectId },
@@ -195,7 +196,7 @@ export function createMessagesRoutes(pool: PgPool) {
       if (parentCheck.rows[0]?.project_id !== ctx.projectId) {
         throw new ValidationError("parent_message_id must belong to this project");
       }
-      if (ctx.marketplaceTalentOnly) {
+      if (ctx.externalTalent !== null) {
         const visible = await pool.query(
           `SELECT 1 FROM project_messages WHERE id = $1 AND ${talentVisibleMessageSql("project_messages", "$2::uuid")}`,
           [parentMessageId, ctx.userId],

@@ -1,7 +1,7 @@
 import { lstat, readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import type { PgPool } from "@/db/pool.ts";
-import { marketplaceTalentChatOtherAuthorSql } from "@/projects/collaboration.ts";
+import { externalTalentChatOtherAuthorSql } from "@/projects/external-talent-access.ts";
 import { WorkerError } from "@/shared/errors.ts";
 import {
   type ManualSkillManifestFile,
@@ -110,7 +110,7 @@ SELECT DISTINCT skill.slug
    AND binding.enabled = TRUE
    AND (
      (binding.scope_type = 'team' AND binding.scope_id IS NULL AND binding.settings ->> 'mode' = 'always_on'
-      AND NOT ${marketplaceTalentChatOtherAuthorSql("task.id", "current_message.content #>> '{author,id}'")})
+      AND NOT ${externalTalentChatOtherAuthorSql("task.id", "current_message.content #>> '{author,id}'")})
      OR (
        binding.scope_type = 'user'
        AND binding.scope_id::text = current_message.content #>> '{author,id}'
@@ -175,7 +175,7 @@ SELECT skill.slug,
        AND binding.scope_type = 'team'
        AND binding.scope_id IS NULL
        AND binding.settings ->> 'mode' = 'always_on'
-       AND NOT ${marketplaceTalentChatOtherAuthorSql("task.id", "$6::text")}
+       AND NOT ${externalTalentChatOtherAuthorSql("task.id", "$6::text")}
      )
    )
    AND (

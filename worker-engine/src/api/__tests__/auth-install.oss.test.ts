@@ -141,6 +141,55 @@ describe.skipIf(!DB_AVAILABLE)("first run install", () => {
     expect((await admission.json()).install_required).toBe(false);
   });
 
+  test("the setup code alone signs in an Owner with a placeholder email, no password and welcome skipped", async () => {
+    const { api, code } = await freshInstall();
+    const res = await post(api, "/auth/install", { setup_code: code });
+
+    expect(res.status).toBe(201);
+    const body = await res.json();
+    expect(body.user).toMatchObject({ name: "Owner", role: "admin", email_placeholder: true });
+    expect(body.user.email).toMatch(/^owner@[0-9a-f-]{36}\.invalid$/);
+    expect(body.user.onboarding.welcome.status).toBe("skipped");
+    const row = (
+      await pool.query<{ email: string; password_hash: string | null; email_verified: boolean }>(
+        "SELECT email, password_hash, email_verified FROM users",
+      )
+    ).rows;
+    expect(row).toHaveLength(1);
+    expect(row[0]).toMatchObject({ password_hash: null, email_verified: true });
+    const instance = (await pool.query<{ instance_id: string }>("SELECT instance_id FROM awesomic_connection")).rows[0];
+    expect(row[0]!.email).toBe(`owner@${instance!.instance_id}.invalid`);
+  });
+
+  test("the setup-link owner sets a real email and password once, then signs in with them", async () => {
+    const { api, code } = await freshInstall();
+    const { token } = await (await post(api, "/auth/install", { setup_code: code })).json();
+    const setCredentials = (body: unknown) =>
+      api("/auth/me/credentials", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(body),
+      });
+
+    const first = await setCredentials({ email: "Owner@Example.test", password: "OwnerPass1!" });
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ email: "owner@example.test", email_placeholder: false });
+    const again = await setCredentials({ email: "other@example.test", password: "OtherPass1!" });
+    expect(again.status).toBe(409);
+    expect((await again.json()).code).toBe("CREDENTIALS_ALREADY_SET");
+
+    const login = await post(api, "/auth/login", { email: "owner@example.test", password: "OwnerPass1!" });
+    expect(login.status).toBe(200);
+    expect((await login.json()).user.email_placeholder).toBe(false);
+  });
+
+  test("the code survives a restart until it is claimed", async () => {
+    const first = await freshInstall();
+    const { api, code } = await freshInstall();
+    expect(code).toBe(first.code);
+    expect((await post(api, "/auth/install", { setup_code: code })).status).toBe(201);
+  });
+
   test("a used code is refused and sign-up opens normally once the owner exists", async () => {
     const { api, code } = await freshInstall();
     expect((await post(api, "/auth/install", owner(code))).status).toBe(201);

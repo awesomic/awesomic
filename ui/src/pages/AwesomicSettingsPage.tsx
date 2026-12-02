@@ -10,12 +10,19 @@ import {
 import { SettingsBackButton } from "@/components/settings/SettingsBackButton";
 import { Alert, AlertDescription, Badge, Button, Card, CardContent } from "@/components/ui";
 import { AWESOMIC_SETTINGS_PATH } from "@/lib/awesomic-paths";
+import { displayEmail, personLabel } from "@/lib/display-email";
 import { SETTINGS_INDEX_PATH } from "@/lib/settings-nav";
 import { useAwesomicConnectionStore } from "@/stores/awesomic-connection-store";
 import { AWESOMIC_PREFLIGHT_COPY, AWESOMIC_TRY_AGAIN_COPY } from "./ConnectAwesomicPage";
 
 function formatWhen(value: string | null): string {
   return value ? new Date(value).toLocaleString() : "Never";
+}
+
+/** Who connected: their name, with the email beside it when it is a real one. */
+function accountLabel(account: { name: string | null; email: string }): string {
+  const email = displayEmail(account.email);
+  return account.name && email ? `${account.name} (${email})` : personLabel(account);
 }
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
@@ -36,7 +43,7 @@ function ConnectionDetails({ connection }: { connection: EnabledAwesomicConnecti
           {connection.status === "connected" ? "Connected" : "Not connected"}
         </Badge>
       </Row>
-      <Row label="Account">{account ? `${account.name ?? account.email} (${account.email})` : "—"}</Row>
+      <Row label="Account">{account ? accountLabel(account) : "—"}</Row>
       <Row label="Team">{connection.teamId ?? "—"}</Row>
       <Row label="Connected">{connection.connectedAt ? formatWhen(connection.connectedAt) : "—"}</Row>
       <Row label="Last content sync">{formatWhen(connection.lastContentSyncAt)}</Row>

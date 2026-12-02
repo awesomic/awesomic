@@ -23,6 +23,10 @@ import {
   replaceFileInDirectoryIfBoundWithIdentity,
   writeFileExclusiveInDirectoryAt,
 } from "../agent/directory-fd.ts";
+import {
+  REMOVE_SANDBOX_PROVIDER_CREDENTIAL_STORES_SCRIPT,
+  removeHostProviderCredentialStores,
+} from "../agent/providers/provider-credential-stores.ts";
 import { isProviderStateScratchPath } from "../agent/providers/provider-state-paths.ts";
 import { isIgnoredWorkspacePath, WORKSPACE_PROMISED_DIRECTORIES } from "../agent/workspace.ts";
 import {
@@ -33,6 +37,7 @@ import {
   type WorkspaceIgnoreRules,
   workspaceIgnoreScannerArgs,
 } from "../agent/workspace-ignore-rules.ts";
+import { isWorkspaceProviderCapabilityPath } from "../agent/workspace-platform-files.ts";
 import { createLogger } from "../shared/logger.ts";
 import type { SandboxHandle } from "./backend.ts";
 import {
@@ -564,7 +569,12 @@ function collectBridgeRootFilesAt(
         for (const name of names) {
           const path = frame.path ? `${frame.path}/${name}` : name;
           if (rootKind === "project" && isIgnoredWorkspacePath(path, projectIgnore)) continue;
-          if (rootKind === "chat_context" && isProviderStateScratchPath(path)) continue;
+          if (
+            rootKind === "chat_context" &&
+            (isProviderStateScratchPath(path) || isWorkspaceProviderCapabilityPath(path))
+          ) {
+            continue;
+          }
           const childFd = openEnumeratedDirectoryChildFd(frame.fd, name);
           if (childFd !== null) {
             if (rootKind === "project" && isIgnoredWorkspacePath(path, projectIgnore, true)) {
@@ -872,6 +882,55 @@ function resolveSandboxBridgeRoots(
   return { projectRoot, chatContextRoot };
 }
 
+/**
+ * Removes the provider login stores a turn may have left in the sandbox copy of
+ * a chat's context (`provider-credential-stores.ts`), before the provider
+ * starts, so no later turn of the chat, whoever sends it, finds one there.
+ * False when the command failed or left one; each caller fails its own way.
+ */
+async function sandboxProviderCredentialStoresRemoved(
+  sb: Pick<SandboxHandle, "runCommand" | "workspaceRoot">,
+  sandboxChatContextRoot: string,
+): Promise<boolean> {
+  const result = await sb
+    .runCommand(
+      "sh",
+      [
+        "-c",
+        REMOVE_SANDBOX_PROVIDER_CREDENTIAL_STORES_SCRIPT,
+        "provider-credential-store-cleanup",
+        sandboxChatContextRoot,
+      ],
+      { cwd: sb.workspaceRoot, trustedControlPlane: "file-bridge" },
+    )
+    .catch((error: unknown) => {
+      log.warn("sandbox provider credential store cleanup failed", { error_name: errorName(error) });
+      return null;
+    });
+  if (result && result.exitCode !== 0) {
+    log.warn("sandbox provider credential store cleanup failed", { exit_code: result.exitCode });
+  }
+  return result?.exitCode === 0;
+}
+
+/** Host copies go before the push selects the chat context; a failure is a host context failure. */
+function removeHostProviderCredentialStoresBeforePush(contextFd: number): void {
+  try {
+    removeHostProviderCredentialStores(contextFd);
+  } catch (error) {
+    log.warn("host provider credential store cleanup failed", { error_name: errorName(error) });
+    throw hostContextEnumerationFailure(
+      "push",
+      { files: [], selectionComplete: true, failedPaths: ["provider credential store"] },
+      bridgeLimits("push"),
+    );
+  }
+}
+
+function errorName(error: unknown): string {
+  return error instanceof Error ? error.name : typeof error;
+}
+
 /** Mirror the host task workspace INTO the sandbox (host → sandbox), before a turn. */
 export async function pushWorkspaceToSandbox(
   sb: SandboxHandle,
@@ -979,8 +1038,15 @@ export async function pushWorkspaceToSandbox(
       assertWriteAllowed: opts.assertSandboxWriteAllowed,
     });
     if (opts.chatContextRoot) {
+      opts.assertSandboxWriteAllowed?.();
+      // A store left in the sandbox is a context push failure: admission stops
+      // the turn and quarantines the sandbox, as for a context file that did not land.
+      if (!(await sandboxProviderCredentialStoresRemoved(sb, sandboxRoots.chatContextRoot as string))) {
+        throw sandboxContextWriteFailure("push", null, 1, bridgeLimits("push"));
+      }
       const contextFd = await openInitializedChatContextFd(workspaceDir, opts.chatContextRoot);
       try {
+        removeHostProviderCredentialStoresBeforePush(contextFd);
         const contextPush = await pushImmutablePagedChatContext({
           contextRootFd: contextFd,
           sandboxDestination: sandboxRoots.chatContextRoot as string,
@@ -1362,7 +1428,16 @@ export async function restorePersistentWorkspaceToSandbox(
     const contextFd = await openInitializedChatContextFd(workspaceDir, opts.chatContextRoot);
     let contextComplete: boolean;
     try {
-      contextComplete = await copyRootInStages(contextFd, "chat_context", sandboxRoots.chatContextRoot as string);
+      // A restore is not proof of a fresh disk (a quarantined sandbox may come
+      // back), so both sides lose their stores before any context lands.
+      contextComplete = await sandboxProviderCredentialStoresRemoved(sb, sandboxRoots.chatContextRoot as string);
+      removeHostProviderCredentialStores(contextFd);
+      if (contextComplete) {
+        contextComplete = await copyRootInStages(contextFd, "chat_context", sandboxRoots.chatContextRoot as string);
+      }
+    } catch (error) {
+      log.warn("restore chat context failed", { error_name: errorName(error) });
+      contextComplete = false;
     } finally {
       closeSync(contextFd);
     }

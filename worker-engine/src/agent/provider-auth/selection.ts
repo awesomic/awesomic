@@ -84,6 +84,12 @@ export type ProviderAuthSelectionResolution =
       resetProviderContinuity: boolean;
       /** A reused personal selection whose account lacks the acknowledgement this placement requires. */
       riskAckRequired?: true;
+      /**
+       * The account a terms refusal is about: the first ready account in the
+       * person's order (`pickProviderAuthAccount`), or a reused selection's own.
+       * The chat card names it to its owner. Absent when no refusal applies.
+       */
+      riskAckAccountId?: string;
     };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -172,6 +178,32 @@ export function compareProviderAuthCandidates(
   return limited(a) - limited(b) || a.position - b.position || a.id.localeCompare(b.id);
 }
 
+type ProviderAuthOrderFields = Pick<
+  SelectionAccountCandidate,
+  "id" | "provider" | "status" | "position" | "last_error_code" | "risk_ack_version"
+>;
+
+/**
+ * The account a turn of this provider is decided on: the first ready account in
+ * the person's order (`compareProviderAuthCandidates`). The acknowledgement a
+ * placement requires is a gate on THAT account, never a reason to pass it over:
+ * `riskAckRequired` means the turn refuses with the terms card naming it, rather
+ * than running on the next account. Skipping it made the same accounts run on
+ * different accounts on a Vercel Sandbox (v1) and on a persistent runner (v2):
+ * on 2026-11-30 a person whose v1 custom proxy came first had his Agent37 turn
+ * run on his second account, a subscription his organization blocks.
+ */
+export function pickProviderAuthAccount<T extends ProviderAuthOrderFields>(
+  accounts: readonly T[],
+  provider: ProviderSubscriptionProvider,
+  riskAckVersion: number,
+): { account: T; riskAckRequired: boolean } | null {
+  const first = accounts
+    .filter((account) => account.provider === provider && account.status === "ready")
+    .sort(compareProviderAuthCandidates)[0];
+  return first ? { account: first, riskAckRequired: first.risk_ack_version < riskAckVersion } : null;
+}
+
 export function chooseProviderAuthCandidate(input: {
   provider: ProviderSubscriptionProvider;
   model: string;
@@ -181,16 +213,8 @@ export function chooseProviderAuthCandidate(input: {
   riskAckVersion: number;
 }): SelectionAccountCandidate | null {
   if (!input.providerEnabled || !input.modelEnabled) return null;
-  return (
-    input.accounts
-      .filter(
-        (account) =>
-          account.provider === input.provider &&
-          account.status === "ready" &&
-          account.risk_ack_version >= input.riskAckVersion,
-      )
-      .sort(compareProviderAuthCandidates)[0] ?? null
-  );
+  const pick = pickProviderAuthAccount(input.accounts, input.provider, input.riskAckVersion);
+  return pick && !pick.riskAckRequired ? pick.account : null;
 }
 
 export interface ProviderAuthSelectionMetrics {
@@ -241,11 +265,10 @@ export function providerAuthSelectionReason(input: {
   if (!input.personalAuthEligible) return "personal_auth_ineligible";
   if (!input.providerEnabled) return "provider_disabled";
   if (!input.modelEnabled) return "model_disabled";
-  const providerAccounts = input.accounts.filter((account) => account.provider === input.provider);
-  const readyAccounts = providerAccounts.filter((account) => account.status === "ready");
-  if (readyAccounts.some((account) => account.risk_ack_version < input.riskAckVersion)) {
+  if (pickProviderAuthAccount(input.accounts, input.provider, input.riskAckVersion)?.riskAckRequired) {
     return "risk_ack_required";
   }
+  const providerAccounts = input.accounts.filter((account) => account.provider === input.provider);
   const attentionReason = providerAccounts
     .filter((account) => account.status === "attention")
     .map((account) => account.last_error_code)
@@ -289,7 +312,9 @@ export function createProviderAuthSelectionResolver(input: {
       accounts,
       riskAckVersion,
     });
-    return { accounts, providerEnabled, modelEnabled, candidate };
+    const pick = providerEnabled && modelEnabled ? pickProviderAuthAccount(accounts, provider, riskAckVersion) : null;
+    const riskAckAccount = pick?.riskAckRequired ? pick.account : null;
+    return { accounts, providerEnabled, modelEnabled, candidate, riskAckAccount };
   }
 
   async function resolve(params: {
@@ -321,13 +346,14 @@ export function createProviderAuthSelectionResolver(input: {
     }
 
     let candidate: SelectionAccountCandidate | null = null;
+    let riskAckAccount: SelectionAccountCandidate | null = null;
     let accounts: SelectionAccountCandidate[] = [];
     let providerEnabled = false;
     let modelEnabled = false;
     const managedCodexRoute = params.provider === "codex" && params.managedCodexRoute === true;
     const riskAckVersion = requiredProviderRiskAckVersion(params.runtimeBackendKind);
     if (params.personalAuthEligible && params.authSourceOverride !== "studio" && !managedCodexRoute) {
-      ({ accounts, providerEnabled, modelEnabled, candidate } = await loadCandidate(
+      ({ accounts, providerEnabled, modelEnabled, candidate, riskAckAccount } = await loadCandidate(
         actor.userId,
         params.provider,
         params.model,
@@ -366,6 +392,12 @@ export function createProviderAuthSelectionResolver(input: {
       throw new Error("Managed Codex route cannot reuse a personal authentication selection");
     }
     const riskAckRequired = reusedSelectionNeedsRiskAck(selection, accounts, riskAckVersion);
+    // A fresh refusal names the gated account; a reused personal selection names its own.
+    const riskAckAccountId = riskAckRequired
+      ? (selection.account_id_snapshot ?? undefined)
+      : selection.selection_reason === "risk_ack_required"
+        ? riskAckAccount?.id
+        : undefined;
     input.metrics?.increment("provider_auth_selection_total", {
       provider: params.provider,
       source: selection.auth_source,
@@ -434,6 +466,7 @@ export function createProviderAuthSelectionResolver(input: {
       actorUserId: actor.userId,
       resetProviderContinuity,
       ...(riskAckRequired ? { riskAckRequired: true as const } : {}),
+      ...(riskAckAccountId ? { riskAckAccountId } : {}),
     };
   }
 
@@ -449,6 +482,11 @@ export function createProviderAuthSelectionResolver(input: {
    * message, so the readers keyed by the root message (provenance, submit
    * inputs) and the session's applied selection stay the root's. Null — and no
    * row — when no proxy applies: the child stays Studio-funded as before.
+   *
+   * The proxy is the first ready one in the person's order. When it lacks the
+   * acknowledgement the turn's placement requires, no proxy applies: the child
+   * never moves on to the person's next proxy, the same gate a root turn has
+   * (`pickProviderAuthAccount`).
    */
   async function childProxyCandidate(params: ChildProxyParams) {
     if (!input.flags().accountsEnabled || !params.personalAuthEligible || params.authSourceOverride === "studio") {

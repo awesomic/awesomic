@@ -21,7 +21,6 @@ const pending = (overrides: Record<string, unknown> = {}): Connection => ({
   awesomicUrl: "https://awesomic.example.test",
   status: "pending",
   canManage: true,
-  stepRequired: true,
   teamId: null,
   connectedBy: null,
   connectedAt: null,
@@ -123,9 +122,7 @@ describe("Connect Awesomic step", () => {
   test("Continue without Awesomic from a passing pre-flight ends the step without connecting", async () => {
     spyOn(awesomicApi, "preflightAwesomic").mockResolvedValue({ ok: true });
     const start = spyOn(awesomicApi, "startAwesomicConnect");
-    const skip = spyOn(awesomicApi, "skipAwesomicConnect").mockResolvedValue(
-      pending({ status: "disconnected", stepRequired: false }),
-    );
+    const skip = spyOn(awesomicApi, "skipAwesomicConnect").mockResolvedValue(pending({ status: "disconnected" }));
     const container = await render("/connect-awesomic/test", pending());
     await click(container, "Continue without Awesomic");
     expect(skip).toHaveBeenCalled();
@@ -153,7 +150,7 @@ describe("Connect Awesomic step", () => {
     await click(container, "Connect Awesomic");
     expect(start).not.toHaveBeenCalled();
     await act(async () => {
-      saveSkip(pending({ status: "disconnected", stepRequired: false }));
+      saveSkip(pending({ status: "disconnected" }));
       await flush();
     });
     expect(container.querySelector('[data-testid="home"]')).not.toBeNull();
@@ -172,9 +169,7 @@ describe("Connect Awesomic step", () => {
 
   test("Awesomic unreachable: Try again and Continue without Awesomic", async () => {
     spyOn(awesomicApi, "preflightAwesomic").mockResolvedValue({ ok: false, reason: "unreachable" });
-    const skip = spyOn(awesomicApi, "skipAwesomicConnect").mockResolvedValue(
-      pending({ status: "disconnected", stepRequired: false }),
-    );
+    const skip = spyOn(awesomicApi, "skipAwesomicConnect").mockResolvedValue(pending({ status: "disconnected" }));
     const container = await render("/connect-awesomic/test", pending());
     expect(labels(container)).toEqual(["Try again", "Continue without Awesomic"]);
     expect(container.textContent?.toLowerCase()).not.toMatch(MONEY_COPY);
@@ -204,13 +199,16 @@ describe("Connect Awesomic step", () => {
 });
 
 describe("first-run gate and banner", () => {
-  test("sends the admin to the step until they decide", async () => {
+  test("never forces the admin into the step: the app opens with the banner and a Connect link", async () => {
     const container = await render("/board", pending());
-    expect(container.querySelector('[data-testid="step-route"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="step-route"]')).toBeNull();
+    expect(container.querySelector('[data-testid="home"]')).not.toBeNull();
+    expect(container.textContent).toContain(AWESOMIC_NOT_CONNECTED_COPY);
+    expect(container.querySelector("a")?.textContent).toBe("Connect");
   });
 
   test("a teammate never sees the step; they see one banner without a Connect link", async () => {
-    const container = await render("/board", pending({ canManage: false, stepRequired: false }));
+    const container = await render("/board", pending({ canManage: false }));
     expect(container.querySelector('[data-testid="home"]')).not.toBeNull();
     expect(container.textContent).toContain(AWESOMIC_NOT_CONNECTED_COPY);
     expect(container.querySelector("a")).toBeNull();
@@ -218,7 +216,7 @@ describe("first-run gate and banner", () => {
   });
 
   test("connected, or Awesomic itself: no banner", async () => {
-    const connected = await render("/board", pending({ status: "connected", stepRequired: false }));
+    const connected = await render("/board", pending({ status: "connected" }));
     expect(connected.textContent).not.toContain(AWESOMIC_NOT_CONNECTED_COPY);
     act(() => root?.unmount());
     root = null;

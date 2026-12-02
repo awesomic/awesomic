@@ -9,6 +9,7 @@ import { loadWebPushConfigFromEnv, type WebPushConfig } from "@/push/web-push-co
 import { assertLocalSandboxWorkspaceNamespace } from "@/sandbox/chat-sandbox-name.ts";
 import { CLOUD_RUNNER_API_KEY_ENV, CLOUD_RUNNER_TEMPLATE_ENV } from "@/sandbox/cloud-runner/cloud-runner-identity.ts";
 import { instanceDefaults } from "@/shared/instance-defaults.ts";
+import { serverProviderKey } from "@/shared/server-provider-keys.ts";
 
 /** The cloud runner's provisioning env keys (Awesomic Cloud's names; neutral in the open-source edition). */
 export { CLOUD_RUNNER_API_KEY_ENV, CLOUD_RUNNER_TEMPLATE_ENV };
@@ -26,7 +27,12 @@ export interface WorkerConfig {
   /** Canonical browser origin used for server-built Web Push navigation. */
   publicAppUrl: string;
   trialPublicAppUrl?: string | null;
-  /** Optional: a Studio boots with no provider key; a keyless turn is refused before any provider. */
+  /**
+   * Optional: a Studio boots with no provider key; a keyless turn is refused before any provider.
+   * The three provider keys are live getters over `serverProviderKey` (env first, then the key an
+   * admin saved in Settings), so a key saved after boot is seen without a restart. Read them at use
+   * time; a copy taken at boot goes stale.
+   */
   anthropicApiKey: string | undefined;
   openrouterApiKey: string | undefined;
   openAiApiKey: string | null;
@@ -569,10 +575,24 @@ export function parseCloudRunnerTemplate(value: string | undefined): CloudRunner
   return { name: match[1] as string, revision, ref: trimmed };
 }
 
-function withConfigRedaction<T extends Record<string, unknown>>(config: T): T {
-  return Object.assign(config, {
+type ServerProviderKeyFields = Pick<WorkerConfig, "anthropicApiKey" | "openrouterApiKey" | "openAiApiKey">;
+
+function withConfigRedaction<T extends Record<string, unknown>>(config: T): T & ServerProviderKeyFields {
+  const live = Object.defineProperties(config, {
+    anthropicApiKey: { enumerable: true, configurable: true, get: () => serverProviderKey("anthropic") },
+    openrouterApiKey: { enumerable: true, configurable: true, get: () => serverProviderKey("openrouter") },
+    openAiApiKey: { enumerable: true, configurable: true, get: () => serverProviderKey("openai") ?? null },
+  }) as T & ServerProviderKeyFields;
+  return Object.assign(live, {
     toJSON() {
-      return { ...config, cloudRunnerApiKey: config.cloudRunnerApiKey ? "[redacted]" : null, toJSON: undefined };
+      return {
+        ...live,
+        cloudRunnerApiKey: live.cloudRunnerApiKey ? "[redacted]" : null,
+        anthropicApiKey: live.anthropicApiKey ? "[redacted]" : undefined,
+        openrouterApiKey: live.openrouterApiKey ? "[redacted]" : undefined,
+        openAiApiKey: live.openAiApiKey ? "[redacted]" : null,
+        toJSON: undefined,
+      };
     },
   });
 }
@@ -581,7 +601,10 @@ function withConfigRedaction<T extends Record<string, unknown>>(config: T): T {
  * Fields derived purely from env defaults — no required/strict-mode dichotomy.
  * Shared between loadConfig (strict) and loadConfigSafe (permissive).
  */
-function buildCommonFields(): Omit<WorkerConfig, "anthropicApiKey" | "openrouterApiKey" | "redisUrl" | "databaseUrl"> {
+function buildCommonFields(): Omit<
+  WorkerConfig,
+  "anthropicApiKey" | "openrouterApiKey" | "openAiApiKey" | "redisUrl" | "databaseUrl"
+> {
   const fastModel = process.env.FAST_MODEL ?? "claude-haiku-4-5-20251001";
   const autoCompactWindowFraction = parseAgentAutoCompactWindowFraction(
     process.env[AGENT_AUTO_COMPACT_WINDOW_FRACTION_ENV],
@@ -643,7 +666,6 @@ function buildCommonFields(): Omit<WorkerConfig, "anthropicApiKey" | "openrouter
     storageSweepIntervalMs: parsePositiveIntEnv("STORAGE_SWEEP_INTERVAL_MS", DEFAULT_STORAGE_SWEEP_INTERVAL_MS),
     checkpointMaxAgeDays: parseOptionalPositiveIntEnv("CHECKPOINT_MAX_AGE_DAYS"),
     stripeSecretKey: process.env.STRIPE_SECRET_KEY || null,
-    openAiApiKey: process.env.OPENAI_API_KEY || null,
     safetyScreenModel: readNonEmptyEnv(process.env, "SAFETY_SCREEN_MODEL"),
     safetyInvestigatorModel: readNonEmptyEnv(process.env, "SAFETY_INVESTIGATOR_MODEL"),
     billingSlackTimeoutMs: parsePositiveIntEnv("BILLING_SLACK_TIMEOUT_MS", 5_000),
@@ -794,8 +816,6 @@ export function isAwesomicStaffEmail(email: string): boolean {
 
 export function loadConfig(): WorkerConfig {
   const errors: string[] = [];
-  const anthropicApiKey = process.env.ANTHROPIC_API_KEY || undefined;
-  const openrouterApiKey = process.env.OPENROUTER_API_KEY || undefined;
   const redisUrl = requireEnv("REDIS_URL", errors);
   const databaseUrl = requireEnv("DATABASE_URL", errors);
 
@@ -804,8 +824,6 @@ export function loadConfig(): WorkerConfig {
   }
 
   const cfg = withConfigRedaction({
-    anthropicApiKey,
-    openrouterApiKey,
     redisUrl,
     databaseUrl,
     ...buildCommonFields(),
@@ -937,8 +955,6 @@ export function validateRuntimeControlPlaneUrl(value: string | null): string | n
  */
 export function loadConfigSafe(): Partial<WorkerConfig> {
   return withConfigRedaction({
-    anthropicApiKey: process.env.ANTHROPIC_API_KEY ?? undefined,
-    openrouterApiKey: process.env.OPENROUTER_API_KEY ?? undefined,
     redisUrl: process.env.REDIS_URL ?? "redis://localhost:6379",
     databaseUrl: process.env.DATABASE_URL ?? "postgresql://worker:worker_dev@localhost:5432/worker_engine",
     ...buildCommonFields(),

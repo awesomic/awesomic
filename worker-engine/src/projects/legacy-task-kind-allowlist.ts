@@ -918,10 +918,17 @@ export const LEGACY_TASK_KIND_ALLOWLIST = [
   },
   {
     file: "projects/collaboration.ts",
-    queryCount: 6,
+    queryCount: 3,
     decision: "n/a",
     reason:
-      "Access predicates: legacy-run creator escape (chats never have runs), Marketplace Human task joins, and by-id chat scope checks that only narrow every kind.",
+      "Access predicates: legacy-run creator escape (chats never have runs) and by-id chat scope checks that only narrow every kind.",
+  },
+  {
+    file: "projects/external-talent-access.ts",
+    queryCount: 3,
+    decision: "n/a",
+    reason:
+      "External-talent grant and chat scope: Marketplace Human task joins and by-id chat checks that only narrow every kind (moved from collaboration.ts).",
   },
   {
     file: "projects/project-transfer-service.ts",

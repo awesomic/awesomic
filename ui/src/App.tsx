@@ -66,6 +66,9 @@ const ConnectedSettingsPage = lazyPage(() =>
 const AgentSettingsPage = lazyPage(() =>
   import("./pages/AgentSettingsPage").then((m) => ({ default: m.AgentSettingsPage })),
 );
+const ModelsSettingsPage = lazyPage(() =>
+  import("./pages/ModelsSettingsPage").then((m) => ({ default: m.ModelsSettingsPage })),
+);
 const ChatPage = lazyPage(() => import("./pages/ChatPage").then((m) => ({ default: m.ChatPage })));
 const AgentV2Page = lazyPage(() => import("./pages/AgentV2Page").then((m) => ({ default: m.AgentV2Page })));
 const AppsConnectedPage = lazyPage(() =>
@@ -746,6 +749,7 @@ function settingsRoutes() {
       <Route path="account" element={<AccountSettingsPage />} />
       {eeCompanySettingsRoutes()}
       <Route path="agent" element={<AgentSettingsPage />} />
+      <Route path="models" element={<ModelsSettingsPage />} />
       <Route path="keychain" element={<KeychainSettingsPage />} />
       <Route path="connected" element={<ConnectedSettingsPage />} />
       <Route path="awesomic" element={<AwesomicSettingsRoute />} />

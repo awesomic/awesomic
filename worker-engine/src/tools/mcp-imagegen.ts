@@ -20,6 +20,7 @@ import {
 } from "../queue/video-error-messages.ts";
 import { ARTIFACT_PATHS } from "../shared/artifact-paths.ts";
 import { DEFAULT_IMAGE_GEN_MODEL, DEFAULT_VIDEO_GEN_MODEL } from "../shared/config.ts";
+import { serverProviderKey } from "../shared/server-provider-keys.ts";
 import { CostTracker } from "./imagegen/cost-tracker.ts";
 import { type ImageStorageConfig, type StoredImage, saveImage } from "./imagegen/image-storage.ts";
 import { fitInlineImagesToRequest, resolveSendableImageReference } from "./imagegen/inline-image-fit.ts";
@@ -115,7 +116,9 @@ interface ImagegenServerConfig {
 }
 
 function loadImagegenConfig(): ImagegenServerConfig {
-  const openrouterApiKey = process.env.OPENROUTER_API_KEY ?? "";
+  // This is the spawned MCP child: its env holds whatever the parent handed it (the real key on a
+  // host run, a broker token in a sandbox), so the accessor reads that env and has no stored key.
+  const openrouterApiKey = serverProviderKey("openrouter") ?? "";
   // In-sandbox runs set this to the host broker (https://<host>/proxy/openrouter/api/v1)
   // and pass the per-sandbox proxy token as OPENROUTER_API_KEY; the host swaps it
   // for the real key, which never enters the microVM.

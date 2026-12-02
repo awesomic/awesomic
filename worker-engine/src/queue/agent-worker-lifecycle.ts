@@ -47,15 +47,32 @@ interface AgentWorkerLifecycleDeps {
   store: AgentSessionStore;
   bus: ChatEventBus;
   log: Logger;
+  /**
+   * Serializes a running-lifecycle write against other writers of the session's
+   * next sequence number in this process (the Instant Read note) and gives the
+   * lowest number it may not take. Defaults to running the write alone.
+   */
+  serializeSeqWrite?: <T>(sessionId: string, write: (seqFloor: number) => Promise<T>) => Promise<T>;
 }
 
 export function createAgentWorkerLifecycle(deps: AgentWorkerLifecycleDeps) {
-  async function appendRunningLifecycle(sessionId: string, extra: Partial<LifecyclePayload>): Promise<void> {
+  const serializeSeqWrite =
+    deps.serializeSeqWrite ?? (<T>(_sessionId: string, write: (seqFloor: number) => Promise<T>) => write(0));
+
+  function appendRunningLifecycle(sessionId: string, extra: Partial<LifecyclePayload>): Promise<void> {
+    return serializeSeqWrite(sessionId, (seqFloor) => appendRunningLifecycleAbove(sessionId, extra, seqFloor));
+  }
+
+  async function appendRunningLifecycleAbove(
+    sessionId: string,
+    extra: Partial<LifecyclePayload>,
+    seqFloor: number,
+  ): Promise<void> {
     const startSeq = await deps.store.latestSeq(sessionId).catch(() => 0);
     const envelope: AgentEventEnvelope = {
       id: randomUUID(),
       session_id: sessionId,
-      seq: startSeq + 1,
+      seq: Math.max(startSeq, seqFloor) + 1,
       role: "system",
       message_type: "lifecycle",
       content: { type: "lifecycle", status: "running", ...extra },
@@ -186,6 +203,7 @@ export function createAgentWorkerLifecycle(deps: AgentWorkerLifecycleDeps) {
         [PROVIDER_AUTH_PROVENANCE_FIELD_NAMES.authSource]: selection?.auth_source ?? "studio",
         [PROVIDER_AUTH_PROVENANCE_FIELD_NAMES.provider]: selection?.provider ?? provider,
         error_code: error.code,
+        ...(error.accountId ? { account_id: error.accountId } : {}),
         // Stamped by `settleTurnFailureStreak`, which writes this row and moves
         // the durable counter together. Without it the breaker's evidence scan
         // finds no attempt boundary on a personal-auth outage — the failure
@@ -302,6 +320,7 @@ export function buildTerminalLifecycleInput(input: {
         ...(input.timing ? { timing: input.timing } : {}),
         ...(input.usage ? { usage: input.usage } : {}),
         ...(input.providerAuthError ? { error_code: input.providerAuthError.code } : {}),
+        ...(input.providerAuthError?.accountId ? { account_id: input.providerAuthError.accountId } : {}),
         ...(input.failureStreak ? { failure_streak: input.failureStreak } : {}),
         ...(input.failureStreak && input.causeCode ? { cause_code: input.causeCode } : {}),
         ...(input.status === "interrupted" && input.interruptReason ? { interrupt_reason: input.interruptReason } : {}),

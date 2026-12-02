@@ -116,7 +116,12 @@ function TaskPeopleComposer({
       initialDraft={handedBack}
       stopAction={
         running ? (
-          <AgentPauseButton onStop={() => onStop?.()} pausing={stopping} disabled={!onStop} round={mobile} />
+          <AgentPauseButton
+            onStop={() => onStop?.()}
+            pausing={stopping}
+            disabled={!onStop}
+            shape={mobile ? "round" : "square"}
+          />
         ) : null
       }
     />

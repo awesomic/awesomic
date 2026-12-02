@@ -232,7 +232,7 @@ describe.skipIf(!DB_AVAILABLE || process.platform !== "linux")("visual editor sa
       projectRole: "editor",
       projectVisibility: "team",
       projectDefaultAccess: "edit",
-      marketplaceTalentOnly: false,
+      externalTalent: null,
     } as ProjectAccessContext;
     const handlers = createFileContentHandlers({
       pool,

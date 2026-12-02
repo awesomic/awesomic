@@ -7,10 +7,14 @@
 // questions before accepting a path.
 
 import { isAbsolute, sep } from "node:path";
+import { isProviderCredentialStorePath } from "../agent/providers/provider-credential-stores.ts";
 import { isProviderStateScratchPath } from "../agent/providers/provider-state-paths.ts";
 import { isIgnoredWorkspacePath } from "../agent/workspace.ts";
 import { NO_WORKSPACE_IGNORE_RULES, type WorkspaceIgnoreRules } from "../agent/workspace-ignore-rules.ts";
-import { WORKSPACE_PUSH_PROVENANCE_FILE } from "../agent/workspace-platform-files.ts";
+import {
+  isWorkspaceProviderCapabilityPath,
+  WORKSPACE_PUSH_PROVENANCE_FILE,
+} from "../agent/workspace-platform-files.ts";
 import { fitsBridgePathLimits, MAX_BRIDGE_FILE_BYTES } from "./bridge-limits.ts";
 import {
   parseWorkspacePullManifestEntries as parseWorkspacePullManifestEntryProtocol,
@@ -63,7 +67,11 @@ export function isWorkspacePullPathSafe(path: string, rootKind: WorkspacePullRoo
   const segments = path.split("/");
   if (rootKind === "chat_context") {
     return (
-      !segments.includes("node_modules") && path !== WORKSPACE_PUSH_PROVENANCE_FILE && !isProviderStateScratchPath(path)
+      !segments.includes("node_modules") &&
+      path !== WORKSPACE_PUSH_PROVENANCE_FILE &&
+      !isProviderStateScratchPath(path) &&
+      !isProviderCredentialStorePath(path) &&
+      !isWorkspaceProviderCapabilityPath(path)
     );
   }
   return true;

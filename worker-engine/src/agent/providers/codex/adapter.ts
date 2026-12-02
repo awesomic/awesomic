@@ -19,6 +19,7 @@ import {
 } from "@/integrations/codex-cli-command.ts";
 import { loadConfigSafe } from "@/shared/config.ts";
 import { createLogger } from "@/shared/logger.ts";
+import { withStoredServerProviderKeys } from "@/shared/server-provider-keys.ts";
 import type { DetachedCommand, SandboxHandle } from "../../../sandbox/backend.ts";
 import { agentProcessEnv, agentProcessEnvForAuth } from "../agent-env.ts";
 import { type CliTurnHandle, createCliTurnHandle } from "../cli-turn.ts";
@@ -301,17 +302,25 @@ export interface CodexProviderOptions {
 export class CodexProvider implements AgentProvider {
   readonly id = "codex" as const;
   private readonly injectedCodex: Codex | null;
-  private readonly codexOptions: CodexOptions;
+  private readonly codexOptionsInput: CodexOptions | undefined;
   private readonly codexCommandOverride: string | undefined;
   private readonly resolveCliEntrypoint: CodexCliEntrypointResolver;
   private readonly forceCli: boolean;
 
   constructor(options: CodexProviderOptions = {}) {
     this.injectedCodex = options.codex ?? null;
-    this.codexOptions = normalizeCodexOptions(options.codexOptions);
+    this.codexOptionsInput = options.codexOptions;
     this.codexCommandOverride = options.codexCommand ?? process.env.CODEX_COMMAND;
     this.resolveCliEntrypoint = options.resolveCliEntrypoint ?? defaultCodexCliEntrypoint;
     this.forceCli = options.forceCli ?? process.env.CODEX_USE_CLI_FALLBACK === "1";
+  }
+
+  /**
+   * Normalized per read, not at boot: without an injected env the key comes from the
+   * worker env plus a key saved in Settings, so a key saved after boot runs the next turn.
+   */
+  private get codexOptions(): CodexOptions {
+    return normalizeCodexOptions(this.codexOptionsInput);
   }
 
   run(opts: ProviderRunOpts): ProviderRunResult {
@@ -335,13 +344,14 @@ export class CodexProvider implements AgentProvider {
       // native confinement launcher is the exact process boundary.
       return this.runCli({ ...opts, model });
     }
-    if (!hasCodexApiKey(this.codexOptions)) throw new Error(codexAccessErrorMessage());
+    const codexOptions = this.codexOptions;
+    if (!hasCodexApiKey(codexOptions)) throw new Error(codexAccessErrorMessage());
 
     const abortController = new AbortController();
     if (opts.abortSignal.aborted) abortController.abort();
     opts.abortSignal.addEventListener("abort", () => abortController.abort(), { once: true });
 
-    const sandboxMode = resolveCodexSandboxMode(opts.sandboxMode, this.codexOptions.env);
+    const sandboxMode = resolveCodexSandboxMode(opts.sandboxMode, codexOptions.env);
     const threadOptions = {
       workingDirectory: opts.cwd,
       skipGitRepoCheck: true,
@@ -398,14 +408,15 @@ export class CodexProvider implements AgentProvider {
     filesystemPolicy?: ProviderRunOpts["filesystemPolicy"],
   ): Codex {
     const mappedMcp = mapMcpServersForCodex(mcpServers, allowedTools);
-    const workspaceOptions = codexOptionsForWorkspace(this.codexOptions, cwd, chatContextRoot, filesystemPolicy);
+    const codexOptions = this.codexOptions;
+    const workspaceOptions = codexOptionsForWorkspace(codexOptions, cwd, chatContextRoot, filesystemPolicy);
     return new Codex({
       ...workspaceOptions,
       env: {
         ...(workspaceOptions.env ?? {}),
         ...mappedMcp.env,
       },
-      config: mergeCodexConfigFromMapped(this.codexOptions.config, mappedMcp),
+      config: mergeCodexConfigFromMapped(codexOptions.config, mappedMcp),
     });
   }
 
@@ -982,14 +993,15 @@ export class CodexProvider implements AgentProvider {
       ? ["bun", stagingFakeCommand]
       : resolveCodexCliCommand(this.codexCommandOverride, this.resolveCliEntrypoint);
     const cliMcp = mapMcpServersForCodex(opts.mcpServers, opts.allowedTools ?? []);
-    const sandboxMode = resolveCodexSandboxMode(opts.sandboxMode, this.codexOptions.env);
+    const codexOptions = this.codexOptions;
+    const sandboxMode = resolveCodexSandboxMode(opts.sandboxMode, codexOptions.env);
     const workspaceCliEnv =
-      codexOptionsForWorkspace(this.codexOptions, opts.cwd, opts.chatContextRoot, opts.filesystemPolicy).env ?? {};
+      codexOptionsForWorkspace(codexOptions, opts.cwd, opts.chatContextRoot, opts.filesystemPolicy).env ?? {};
     const proxyAuth = customProxyAuth(opts.providerAuth);
     const studioApiKeyEnv =
-      opts.providerAuth?.source === "user_subscription" || proxyAuth || !this.codexOptions.apiKey
+      opts.providerAuth?.source === "user_subscription" || proxyAuth || !codexOptions.apiKey
         ? {}
-        : { CODEX_API_KEY: this.codexOptions.apiKey };
+        : { CODEX_API_KEY: codexOptions.apiKey };
     const baseCliEnv = agentProcessEnvForAuth({ ...workspaceCliEnv, ...studioApiKeyEnv }, "codex", opts.providerAuth, {
       ...agentFilesystemEnvironment(opts.filesystemPolicy),
       // The proxy token rides only in env; the platform key is scrubbed by the auth-aware allowlist.
@@ -1235,7 +1247,7 @@ export function mapMcpServersForCodex(
 }
 
 export function normalizeCodexOptions(options: CodexOptions | undefined): CodexOptions {
-  const env = agentProcessEnv(options?.env ?? process.env, "codex");
+  const env = agentProcessEnv(options?.env ?? withStoredServerProviderKeys(), "codex");
   return {
     ...options,
     env,
@@ -1306,7 +1318,7 @@ export function codexOptionsForWorkspace(
   ensureProviderStateDirectories(statePaths, "codex");
   const codexHome = statePaths.codexHome;
   const env: Record<string, string> = {
-    ...agentProcessEnv(options.env ?? process.env, "codex"),
+    ...agentProcessEnv(options.env ?? withStoredServerProviderKeys(), "codex"),
     CODEX_HOME: codexHome,
   };
   return {

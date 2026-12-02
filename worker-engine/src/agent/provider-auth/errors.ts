@@ -10,6 +10,12 @@ export class ProviderSubscriptionTurnError extends Error {
   readonly statusWriteFailed: boolean;
   readonly retryCredentialRelease?: () => Promise<void>;
   readonly releaseContainment?: ProviderAuthContainmentRelease;
+  /**
+   * The person's account a `risk_ack_required` refusal is about. An id only,
+   * never its label: the lifecycle row is visible to every viewer of the chat,
+   * and only the account's owner resolves the label (Agent Settings' list).
+   */
+  readonly accountId?: string;
 
   constructor(
     code: ProviderSubscriptionErrorCode,
@@ -18,6 +24,7 @@ export class ProviderSubscriptionTurnError extends Error {
       statusWriteFailed?: boolean;
       retryCredentialRelease?: () => Promise<void>;
       releaseContainment?: ProviderAuthContainmentRelease;
+      accountId?: string;
     } = {},
   ) {
     super(PROVIDER_SUBSCRIPTION_ERROR_COPY[code]);
@@ -27,5 +34,6 @@ export class ProviderSubscriptionTurnError extends Error {
     this.statusWriteFailed = options.statusWriteFailed === true;
     this.retryCredentialRelease = options.retryCredentialRelease;
     this.releaseContainment = options.releaseContainment;
+    if (options.accountId) this.accountId = options.accountId;
   }
 }

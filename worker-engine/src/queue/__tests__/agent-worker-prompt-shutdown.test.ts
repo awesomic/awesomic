@@ -147,6 +147,80 @@ describe("createAgentWorker", () => {
     expect(providerPrompt.indexOf('"role":"user"')).toBeLessThan(providerPrompt.indexOf('"role":"assistant"'));
   });
 
+  test("a slow Instant Read holds nothing: the provider starts first and the note keeps the slot above its reply", async () => {
+    const s = fakeStore();
+    const b = fakeBus();
+    const q = fakeQueue();
+    s.messages.push(transcriptMessageEnvelope(1, "user", "Build onboarding"), {
+      id: "queued-2",
+      session_id: SESSION_ID,
+      seq: 2,
+      role: "system",
+      message_type: "lifecycle",
+      content: { type: "lifecycle", status: "queued" },
+      parent_id: null,
+      subagent_id: null,
+      created_at: new Date(),
+    });
+    let providerPrompt = "";
+    let releaseNote: () => void = () => {};
+    const noteWritten = new Promise<void>((resolve) => {
+      releaseNote = resolve;
+    });
+    let notePersisted: Promise<AgentEventEnvelope | null> = Promise.resolve(null);
+    const worker = createAgentWorker({
+      queue: q.manager as unknown as QueueManager,
+      store: s.store,
+      bus: b.bus,
+      resolvePrompt: async () => "Build onboarding",
+      instantRead: (input) => {
+        notePersisted = (async () => {
+          await noteWritten;
+          const slot = (await input.persistSlot?.()) ?? { kind: "next" as const };
+          if (slot.kind !== "reserved") return null;
+          const note: AgentEventEnvelope = {
+            id: "boot-note-late",
+            session_id: input.sessionId,
+            seq: slot.seq,
+            role: "system",
+            message_type: "boot_note",
+            content: { kind: "instant_read", text: "A focused onboarding flow.", turn_id: input.turnId },
+            parent_id: null,
+            subagent_id: null,
+            created_at: new Date(),
+          };
+          s.messages.push(note);
+          return note;
+        })();
+        return notePersisted;
+      },
+      queryFn: ({ prompt }) => {
+        providerPrompt = typeof prompt === "string" ? prompt : "";
+        // The note is still being written when the provider starts.
+        releaseNote();
+        return mockQuery([initMsg(), assistantText("Done"), resultSuccess()])({ prompt } as never);
+      },
+      pollMs: 5,
+    });
+
+    q.manager.enqueue(
+      payloadJob({ sessionId: SESSION_ID, taskId: TASK_ID, messageId: MESSAGE_ID, instantReadCandidate: true }),
+    );
+    worker.start();
+    await waitFor(() => s.statusHistory.at(-1) === "idle", 2000);
+    await worker.stop();
+    const note = await notePersisted;
+
+    expect(providerPrompt).toContain("has already shown the user a short acknowledgement");
+    expect(providerPrompt).toContain("Do not greet the user");
+    expect(providerPrompt).not.toContain('"role":"assistant"');
+    expect(note?.seq).toBe(3);
+    const sequences = s.messages.map((message) => message.seq);
+    expect(new Set(sequences).size).toBe(sequences.length);
+    const reply = s.messages.find((message) => message.message_type === "message" && message.role === "assistant");
+    expect(reply?.seq).toBeGreaterThan(3);
+  });
+
   test("continues the warm turn when Instant Read times out or errors", async () => {
     for (const failure of ["Instant Read timed out after 2500ms", "provider quota"]) {
       const s = fakeStore();

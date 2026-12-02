@@ -1,3 +1,4 @@
+import { displayEmail } from "./display-email";
 export interface RecentsFilterMember {
   id: string;
   name: string;
@@ -25,7 +26,10 @@ export function buildRecentsTeamFilterMembers({
 }): RecentsFilterMember[] {
   const realMembers = members
     .filter((member) => member.id !== currentUserId)
-    .map((member) => ({ id: member.id, name: member.name?.trim() || member.email.split("@")[0] || "Team member" }));
+    .map((member) => ({
+      id: member.id,
+      name: member.name?.trim() || displayEmail(member.email)?.split("@")[0] || "Team member",
+    }));
 
   if (realMembers.length > 0) return realMembers;
 

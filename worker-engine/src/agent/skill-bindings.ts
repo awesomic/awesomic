@@ -1,5 +1,5 @@
 import type { PgPool } from "@/db/pool.ts";
-import { marketplaceTalentChatOtherAuthorSql } from "@/projects/collaboration.ts";
+import { externalTalentChatOtherAuthorSql } from "@/projects/external-talent-access.ts";
 import { type CapabilitySkill, SKILL_HANDBOOKS } from "./capabilities/metadata.ts";
 import { USER_TURN_MESSAGE_TYPES_SQL } from "./user-turn-message-types.ts";
 
@@ -117,7 +117,7 @@ export async function resolveTaskRuntimeSkillState(
   // A client writing in a Marketplace talent's chat never gets the talent team's skills.
   scopes.unshift(
     `(sb.scope_type = 'team' AND sb.scope_id IS NULL AND sb.settings->>'mode' = 'always_on'
-      AND NOT ${marketplaceTalentChatOtherAuthorSql("$2::uuid", `$${currentActorParameter}::text`)})`,
+      AND NOT ${externalTalentChatOtherAuthorSql("$2::uuid", `$${currentActorParameter}::text`)})`,
   );
   scopes.push(
     `(sb.scope_type = 'user' AND sb.scope_id::text = $${currentActorParameter}::text AND sb.created_by::text = $${currentActorParameter}::text)`,
@@ -198,7 +198,7 @@ export async function resolveTaskRuntimeSkillState(
               s.source_kind = 'system'
               OR s.created_by::text = $${currentActorParameter}::text
               OR (s.owner_team_id = $1 AND s.visibility <> 'private'
-                  AND NOT ${marketplaceTalentChatOtherAuthorSql("$2::uuid", `$${currentActorParameter}::text`)})
+                  AND NOT ${externalTalentChatOtherAuthorSql("$2::uuid", `$${currentActorParameter}::text`)})
               OR s.visibility IN ('public', 'community')
             )
           )

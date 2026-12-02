@@ -167,7 +167,7 @@ export function createBrowserRouteHandlers(pool: PgPool, service: BrowserService
         );
       }
       // A talent working in a client's project keeps their logins to themselves.
-      if (scope === "project" && ctx.marketplaceTalentOnly) {
+      if (scope === "project" && ctx.externalTalent !== null) {
         return browserJsonError(
           403,
           "forbidden",

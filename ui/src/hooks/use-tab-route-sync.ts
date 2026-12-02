@@ -38,6 +38,7 @@ const ROUTE_TITLES: Readonly<Record<string, string>> = {
   "/settings/team": "Team settings",
   "/settings/account": "Account settings",
   "/settings/agent": "Agent settings",
+  "/settings/models": "Models settings",
   "/settings/billing": "Plans & pricing",
   "/settings/black-friday": "Black Friday",
   "/settings/usage": "Usage",

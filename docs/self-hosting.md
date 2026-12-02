@@ -41,8 +41,9 @@ git clone https://github.com/awesomic/awesomic.git awesomic && cd awesomic
 `./awesomic setup` copies `worker-engine/.env.example` to `worker-engine/.env`, fills its
 "generate once" block (database and Redis passwords, encryption keys), installs the newest
 signed release (see [Updates](#updates)), starts everything, turns on the daily update, and
-opens your one-time setup link (`http://localhost/install#code=…`). Create the owner account
-there. The first download takes several minutes. Docker must be running: setup stops with a
+opens your secret setup link (`http://localhost/install#code=…`). Opening it signs you in as
+the owner, with no form to fill: type your first prompt right away. The first download takes
+several minutes. Docker must be running: setup stops with a
 message, before it changes anything, when it is not.
 
 **No signed release yet?** When no signed release can be installed (none published yet, or the
@@ -65,16 +66,21 @@ set `PUBLIC_APP_URL=http://localhost:8080` in the self-host block, before `./awe
    Caddy gets the HTTPS certificate automatically. Ports 80 and 443 must be reachable.
 3. Private use? Turn on the allowlist first (see [Private use on a public host](#private-use-on-a-public-host)).
 4. `./awesomic setup --no-open` prints `AWESOMIC_SETUP_URL=https://studio.example.com/install#code=…`.
-   Open it once and create the owner account.
+   Open it in your browser: it signs you in as the owner.
 
-The link works once, and only until the worker restarts (a restart before the owner exists
-writes a new code). Print the current one with
-`docker compose -f docker-compose.selfhost.yml exec -T worker sh -c 'cat /app/worker-engine/artifacts/install/setup-code 2>/dev/null || true'`
-and open `<PUBLIC_APP_URL>/install#code=<that code>`. Agents need at
-least one model key (`ANTHROPIC_API_KEY` or `OPENAI_API_KEY`) before they run; the optional
-`OPENROUTER_API_KEY` adds images, video and template search. Add the keys to the self-host
-block, then apply them with
-`docker compose -f docker-compose.selfhost.yml up -d worker`.
+The setup link is the key to your Studio: keep it private. It works until you claim it, even
+after a restart, and then never again. Lost it? `./awesomic open` prints it again (or, once
+claimed, a sign-in link). The owner starts as "Owner" with no email or password; add yours
+in **Settings** whenever you like, so you can also sign in with them.
+
+**Sign back in from the shell:** `./awesomic open` opens (or with `--no-open`, prints) a
+one-time sign-in link, `<PUBLIC_APP_URL>/install#signin=…`, that works once, for 10 minutes.
+Anyone with shell access to this machine can do this, so treat the server shell as the owner's.
+
+**Power the AI:** on your first Send, Awesomic asks how to run it: your own Claude plan, or an
+API key you paste (Anthropic, OpenAI, or OpenRouter for images and video). Keys
+live encrypted in the database; manage them any time in **Settings → Models**. No file to edit,
+no restart.
 
 **From a script, with no browser:** write the password to a file yourself, then
 `./awesomic setup --owner-email you@example.com --owner-name "Your Name" --owner-password-stdin < password.txt`.
@@ -83,17 +89,16 @@ It exits with 3 when Awesomic is already installed.
 **With your coding agent:** in an empty folder, tell Claude Code, Codex or another coding agent
 "Install Awesomic on this computer by following
 https://raw.githubusercontent.com/awesomic/awesomic/main/skills/install-awesomic/SKILL.md".
-It clones the repository, prepares everything and hands you the one setup link; it never sees
-your password, and you type model keys into the file yourself.
+It clones the repository, prepares everything and hands you the one setup link; it never asks
+for your passwords or model keys: you connect your AI in the app.
 
 Never change a value in the generate-once block after setup: the database login and stored
 secrets depend on it. `docker-compose.yml` is the development stack; never use it on a public host.
 
 ## Awesomic connection
 
-After the owner account exists, Awesomic asks you to connect a free Awesomic account. Connecting
-needs this instance on HTTPS or on `localhost`.
-Not now? Choose **Continue without Awesomic**; connect any time later from **Settings → Awesomic**.
+Connect a free Awesomic account any time from **Settings → Awesomic**; a banner reminds you until
+you do or dismiss it. Connecting needs this instance on HTTPS or on `localhost`.
 
 What a free Awesomic account adds: Awesomic skills, apps and trends, kept up to date from
 Awesomic, and the services your own keys do not cover (for example video), which come from
@@ -104,8 +109,8 @@ own skills and your own custom MCP apps.
 
 A new instance is invite-only (`INTERNAL_ADMISSION_MODE=invite-only`): the owner invites
 teammates from Team settings, and an invite link creates their account directly, with no mail
-sender. Every member spends the model keys in `worker-engine/.env`; each team's spend shows on
-its Usage page.
+sender. Every member spends the instance's model keys (**Settings → Models**); each team's spend
+shows on its Usage page.
 
 To open sign-up to anyone who can reach the instance, remove `INTERNAL_ADMISSION_MODE` and
 either configure a mail sender (below) or set `SKIP_EMAIL_VERIFICATION=true`. The second skips
@@ -129,7 +134,7 @@ INSERT INTO app_settings (key, value) VALUES
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now();"
 ```
 
-Transactional keys cover verification and password-reset mail; marketing keys cover lifecycle mail.
+Transactional keys cover every app email; marketing keys cover lifecycle mail. The optional `email.account_from` and `email.account_reply_to` keys give account mail (verification, password reset, invites) its own sender; each one left unset uses its transactional value.
 Lifecycle mail goes through Mailtrap's Bulk stream using `MAILTRAP_API_KEY` unless overridden by
 `MAILTRAP_BULK_API_KEY`; `MAILTRAP_BULK_FROM_NAME` and `MAILTRAP_BULK_API_URL` are optional.
 Without any Mailtrap key, lifecycle email is skipped.
@@ -144,6 +149,8 @@ mail and works in any sign-up mode; the account must exist):
 printf '%s' 'the-new-password' | docker compose -f docker-compose.selfhost.yml exec -T worker \
   bun run scripts/create-admin.ts --reset-password you@example.com
 ```
+
+The owner can always get back in with `./awesomic open`, password or not.
 
 ## Private use on a public host
 
@@ -309,5 +316,6 @@ message that names the reason.
 - `REDIS_PASSWORD is empty`, or the worker cannot log in to the database: the generate-once
   block is empty or was changed. Run `./awesomic setup`; never edit a generated value.
 - `host chat isolation failed`: see the kernel recipe under [Requirements](#requirements).
-- `SETUP_CODE_INVALID`: the link is old or used; print the current code as described under [Install](#install).
-- `INSTALL_DONE`: the instance already has an owner; sign in at `/login`.
+- `SETUP_CODE_INVALID`: the link is old or used; `./awesomic open` prints a working one.
+- `SIGNIN_CODE_INVALID`: the sign-in link timed out (10 minutes) or was used; run `./awesomic open` again.
+- `INSTALL_DONE`: the instance already has an owner; sign in at `/login`, or run `./awesomic open`.

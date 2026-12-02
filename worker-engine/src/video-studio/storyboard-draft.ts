@@ -1,3 +1,4 @@
+import { serverProviderKey } from "@/shared/server-provider-keys.ts";
 import { isBrokerResponseFailure, parseBrokerResponseBody, readableResponseBody } from "../tools/broker-response.ts";
 import { getVideoModelCapabilities } from "../tools/imagegen/video-model-capabilities.ts";
 import { VIDEO_DURATION_BOUNDS_SECONDS } from "../tools/imagegen/video-model-limits.ts";
@@ -113,7 +114,7 @@ export async function draftStoryboardWithOpenRouter(
   input: VideoStoryboardDraftInput,
   config: DraftConfig = {},
 ): Promise<VideoStoryboardDraftResult> {
-  const apiKey = config.apiKey ?? process.env.OPENROUTER_API_KEY;
+  const apiKey = config.apiKey ?? serverProviderKey("openrouter");
   if (!apiKey) throw new Error("OPENROUTER_API_KEY is required for AI storyboard drafting");
 
   const model = config.model ?? storyboardDraftModelFromEnv();

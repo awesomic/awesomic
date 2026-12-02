@@ -11,6 +11,7 @@ import {
   Tag,
   User,
   Wallet,
+  Zap,
 } from "lucide-react";
 import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -37,6 +38,7 @@ import { sectionForPath } from "../section-for-path";
 const ICONS: Record<SettingsPanelItem["icon"], LucideIcon> = {
   account: User,
   agent: Settings2,
+  models: Zap,
   keychain: KeyRound,
   connected: Plug,
   team: Folder,

@@ -2,6 +2,7 @@ import { Check, ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui";
+import { displayEmail } from "@/lib/display-email";
 import { canSwitchHost, getNativeHosts, switchNativeHost } from "@/lib/native-qr-bridge";
 import { type EnvironmentOption, environmentSwitchOptions } from "@/lib/qr-login-code";
 
@@ -63,7 +64,9 @@ export function EnvironmentSwitcher({
                 <div className="grid min-w-0 flex-1">
                   <span className="text-sm font-medium text-foreground">{option.label}</span>
                   <span className="truncate text-xs text-muted-foreground">
-                    {(option.email ?? currentEmail) ? `Signed in as ${option.email ?? currentEmail}` : "You're here"}
+                    {(displayEmail(option.email) ?? currentEmail)
+                      ? `Signed in as ${displayEmail(option.email) ?? currentEmail}`
+                      : "You're here"}
                   </span>
                 </div>
               </div>
@@ -78,8 +81,10 @@ export function EnvironmentSwitcher({
               >
                 <span className="grid min-w-0 flex-1 text-left">
                   <span className="truncate">{option.label}</span>
-                  {option.email ? (
-                    <span className="truncate text-xs font-normal text-muted-foreground">{option.email}</span>
+                  {displayEmail(option.email) ? (
+                    <span className="truncate text-xs font-normal text-muted-foreground">
+                      {displayEmail(option.email)}
+                    </span>
                   ) : null}
                 </span>
                 <span className="text-xs font-normal text-muted-foreground">

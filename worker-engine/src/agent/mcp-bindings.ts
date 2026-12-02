@@ -1,5 +1,5 @@
 import type { PgPool } from "@/db/pool.ts";
-import { marketplaceTalentChatOtherAuthorSql } from "@/projects/collaboration.ts";
+import { externalTalentChatOtherAuthorSql } from "@/projects/external-talent-access.ts";
 import { viewerScopeSql } from "@/projects/viewer-scope.ts";
 import {
   buildMcpAuthHeaders,
@@ -176,7 +176,7 @@ export async function resolveTaskRuntimeAgentToolState(
     "COALESCE($4::uuid, (SELECT withheld_task.created_by FROM tasks withheld_task WHERE withheld_task.id = $2))";
   const teamAppsWithheld = `(
     ${viewerScopeSql("$1::uuid", teamAppsAuthor)} = 'own'
-    OR ${marketplaceTalentChatOtherAuthorSql("$2::uuid", teamAppsAuthor)}
+    OR ${externalTalentChatOtherAuthorSql("$2::uuid", teamAppsAuthor)}
     OR EXISTS (
       SELECT 1 FROM projects withheld_project
        WHERE withheld_project.id = $3::uuid
