@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { execFileSync } from "node:child_process";
 import { renameSync, symlinkSync } from "node:fs";
 import {
   access,
@@ -736,6 +737,7 @@ describe("host provider-auth root ownership", () => {
   function hostMaterialize(
     deps: Parameters<typeof createProviderCredentialMaterializer>[0],
     provider: "codex" | "claude" = "codex",
+    generation = marker("host").generation,
   ) {
     return createProviderCredentialMaterializer(deps).materialize({
       provider,
@@ -747,7 +749,7 @@ describe("host provider-auth root ownership", () => {
         provider === "codex"
           ? { bundle_version: 1, provider: "codex", auth_json: AUTH_JSON }
           : { bundle_version: 1, provider: "claude", setup_token: CLAUDE_TOKEN },
-      marker: { ...marker("host"), provider },
+      marker: { ...marker("host"), provider, generation },
     });
   }
 
@@ -779,7 +781,9 @@ describe("host provider-auth root ownership", () => {
     ["0770", 0o770],
     ["0750", 0o750],
     ["0707", 0o707],
-    ["0701", 0o701],
+    ["0711", 0o711],
+    ["0705", 0o705],
+    ["0703", 0o703],
     ["0777", 0o777],
   ] as const)("refuses an owned root open to other users (mode %s) instead of narrowing it", async (_label, mode) => {
     const root = await base("provider-auth-open-mode-");
@@ -860,6 +864,51 @@ describe("host provider-auth root ownership", () => {
     await expect(hostMaterialize({ hostAuthRoot })).rejects.toMatchObject({ code: "materialize_failed" });
     await expect(access(join(hostAuthRoot, generation, "auth.json"))).rejects.toThrow();
     expect(await readFile(join(hostAuthRoot, generation, "sentinel.txt"), "utf8")).toBe("owned by the prior creator");
+  });
+
+  // Issue #8: the self-hosted prepare step runs `chmod o+x,go-rw` on the parent of
+  // every handed-over auth path, so after the first turn both fixed roots are 0701.
+  test.each([
+    "codex",
+    "claude",
+  ] as const)("a second %s host turn materializes after prepare made the roots searchable (0701)", async (provider) => {
+    const root = await base(`provider-auth-second-turn-${provider}-`);
+    const hostAuthRoot = join(root, "auth");
+    const hostClaudeStateRoot = join(root, "claude-state");
+    const first = await hostMaterialize({ hostAuthRoot, hostClaudeStateRoot }, provider);
+    // Exactly what HOST_CHAT_PREPARE_COMMAND runs on each auth path's parent.
+    for (const dir of [hostAuthRoot, hostClaudeStateRoot]) {
+      if (
+        await access(dir).then(
+          () => true,
+          () => false,
+        )
+      )
+        execFileSync("chmod", ["o+x,go-rw", dir]);
+    }
+    expect((await lstat(hostAuthRoot)).mode & 0o777).toBe(0o701);
+    // The first chat is still running while the next turn starts.
+    const second = await hostMaterialize(
+      { hostAuthRoot, hostClaudeStateRoot },
+      provider,
+      "60000000-0000-4000-8000-000000000006",
+    );
+    // The running chat keeps its way in: the root is not narrowed back to 0700.
+    expect((await lstat(hostAuthRoot)).mode & 0o777).toBe(0o701);
+    expect(second.authHome).toBe(join(hostAuthRoot, "60000000-0000-4000-8000-000000000006"));
+    expect((await lstat(second.authHome)).mode & 0o777).toBe(0o700);
+    await second.release();
+    await first.release();
+  });
+
+  test("repairs an owner-narrow root that prepare made searchable to 0701, keeping o+x", async () => {
+    const root = await base("provider-auth-narrow-searchable-");
+    const hostAuthRoot = join(root, "auth");
+    await mkdir(hostAuthRoot);
+    await chmod(hostAuthRoot, 0o501);
+    const lease = await hostMaterialize({ hostAuthRoot });
+    expect((await lstat(hostAuthRoot)).mode & 0o777).toBe(0o701);
+    await lease.release();
   });
 
   test("repairs an owned root the umask left owner-only but narrower than 0700", async () => {

@@ -13,6 +13,13 @@ import { createLogger } from "@/shared/logger.ts";
 const log = createLogger("provider-auth-host-directory");
 const OWNER_PRIVATE_DIRECTORY_MODE = 0o700;
 const GROUP_AND_OTHER_BITS = 0o077;
+/**
+ * The self-hosted prepare step (HOST_CHAT_PREPARE_COMMAND) runs `chmod o+x,go-rw`
+ * on the parent of every auth path it hands to a chat, so a fixed root that has
+ * served a turn is 0701: others may pass through to their own 0700 turn
+ * directory, never list or write it. That one bit is accepted and kept.
+ */
+const OTHER_SEARCH_BIT = 0o001;
 
 /**
  * A host directory opened once and reached through its descriptor from then
@@ -46,10 +53,11 @@ function pinned(path: string, name: string, fd: number, metadata: Stats): Pinned
  * Opens one of the fixed host roots in the shared system temp directory. The
  * name is fixed (the auth root's is a wire contract with the runner), so any
  * host user can create it first: the root must belong to this worker and admit
- * no group or other user, and is checked and repaired through one no-follow
- * descriptor so nothing can be swapped between the check and the repair. Only
- * an owner-only mode narrower than 0700 (a strict umask) is repaired; a mode
- * another user could already use is refused and left as found.
+ * no group or other user beyond the other-search bit the prepare step sets, and
+ * is checked and repaired through one no-follow descriptor so nothing can be
+ * swapped between the check and the repair. Only an owner mode narrower than
+ * 0700 (a strict umask) is repaired, keeping o+x; a mode another user could
+ * list or write is refused and left as found.
  */
 export function openOwnedHostRoot(path: string): PinnedHostDirectory {
   try {
@@ -68,9 +76,14 @@ export function openOwnedHostRoot(path: string): PinnedHostDirectory {
     const metadata = fstatSync(fd);
     if (!metadata.isDirectory()) throw unsafeDirectory(path, "is not a directory");
     if (metadata.uid !== workerUid(path)) throw unsafeDirectory(path, "is owned by another user");
-    if ((metadata.mode & GROUP_AND_OTHER_BITS) !== 0) throw unsafeDirectory(path, "is open to other users");
+    if ((metadata.mode & GROUP_AND_OTHER_BITS & ~OTHER_SEARCH_BIT) !== 0) {
+      throw unsafeDirectory(path, "is open to other users");
+    }
+    // Keep o+x when prepare already granted it: dropping it would lock a chat
+    // that is still running out of its own turn directory.
+    const privateMode = OWNER_PRIVATE_DIRECTORY_MODE | (metadata.mode & OTHER_SEARCH_BIT);
     // 0o7777, not 0o777: the repair also clears setuid, setgid and sticky bits.
-    if ((metadata.mode & 0o7777) !== OWNER_PRIVATE_DIRECTORY_MODE) fchmodSync(fd, OWNER_PRIVATE_DIRECTORY_MODE);
+    if ((metadata.mode & 0o7777) !== privateMode) fchmodSync(fd, privateMode);
     return pinned(path, basename(path), fd, metadata);
   } catch (error) {
     closeSync(fd);
